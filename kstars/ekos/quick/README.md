@@ -23,7 +23,8 @@ properties with change signals. QML never touches Ekos objects directly.
 
 - **Session**: latest frame, and the state and main controls of mount, capture, guide and align.
 - **Mount**: position, go to an object by name, a move pad (hold a direction) with the mount speeds,
-  tracking, park, stop.
+  tracking, park, stop, the meridian flip (on or off, degrees past the meridian), the altitude limits and
+  the hour angle limit.
 - **Capture**: the sequence as a job list (type, filter, exposure, count, ISO or gain, binning, delay) to add,
   edit and remove jobs; load and save `.esq` files; target name, start, pause, resume, abort, progress.
 - **Align**: capture and solve, solver action, last solution.

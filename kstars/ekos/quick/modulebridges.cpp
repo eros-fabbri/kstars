@@ -125,6 +125,14 @@ void MountBridge::connectModule(QObject *module)
     });
 
     connect(mountModule, &Ekos::Mount::slewRateChanged, this, &MountBridge::slewRateChanged);
+    connect(mountModule, &Ekos::Mount::newMeridianFlipText, this, [this](const QString & text)
+    {
+        m_FlipStatus = text;
+        Q_EMIT flipStatusChanged();
+    });
+    m_FlipStatus = mountModule->meridianFlipStatusDescription();
+    Q_EMIT flipStatusChanged();
+    Q_EMIT safetyChanged();
 
     setState(mountModule->status());
 }
@@ -229,6 +237,58 @@ void MountBridge::move(const QString &direction, bool start)
         mountModule->motionCommand(command, -1, ISD::Mount::MOTION_WEST);
     else if (direction == QLatin1String("E"))
         mountModule->motionCommand(command, -1, ISD::Mount::MOTION_EAST);
+}
+
+QVariantMap MountBridge::safety() const
+{
+    auto mountModule = mount();
+    if (mountModule == nullptr)
+        return {};
+
+    const QList<double> altitudes = mountModule->altitudeLimits();
+    return
+    {
+        {QStringLiteral("flip"), mountModule->meridianFlipEnabled()},
+        {QStringLiteral("flipOffset"), mountModule->meridianFlipValue()},
+        {QStringLiteral("altitudeLimits"), mountModule->altitudeLimitsEnabled()},
+        {QStringLiteral("minAltitude"), altitudes.value(0)},
+        {QStringLiteral("maxAltitude"), altitudes.value(1, 90.0)},
+        {QStringLiteral("haLimit"), mountModule->hourAngleLimitEnabled()},
+        {QStringLiteral("maxHourAngle"), mountModule->hourAngleLimit()},
+    };
+}
+
+void MountBridge::setSafety(const QString &key, const QVariant &value)
+{
+    auto mountModule = mount();
+    if (mountModule == nullptr)
+        return;
+
+    if (key == QLatin1String("flip"))
+        mountModule->setMeridianFlipValues(value.toBool(), mountModule->meridianFlipValue());
+    else if (key == QLatin1String("flipOffset"))
+        mountModule->setMeridianFlipValues(mountModule->meridianFlipEnabled(), qBound(0.0, value.toDouble(), 120.0));
+    else if (key == QLatin1String("altitudeLimits"))
+        mountModule->setAltitudeLimitsEnabled(value.toBool());
+    else if (key == QLatin1String("minAltitude") || key == QLatin1String("maxAltitude"))
+    {
+        QList<double> altitudes = mountModule->altitudeLimits();
+        if (altitudes.count() < 2)
+            return;
+        const double altitude = qBound(-90.0, value.toDouble(), 90.0);
+        altitudes[key == QLatin1String("minAltitude") ? 0 : 1] = altitude;
+        if (altitudes[0] >= altitudes[1])
+            return;
+        mountModule->setAltitudeLimits(altitudes);
+    }
+    else if (key == QLatin1String("haLimit"))
+        mountModule->setHourAngleLimitEnabled(value.toBool());
+    else if (key == QLatin1String("maxHourAngle"))
+        mountModule->setHourAngleLimit(qBound(-2.0, value.toDouble(), 2.0));
+    else
+        return;
+
+    Q_EMIT safetyChanged();
 }
 
 void MountBridge::stopMoving()

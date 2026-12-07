@@ -93,6 +93,13 @@ class MountBridge : public ModuleBridge
         /** The speeds of the mount for manual moves, slowest first, as the driver names them. */
         Q_PROPERTY(QStringList slewRates READ slewRates NOTIFY slewRateChanged)
         Q_PROPERTY(int slewRate READ slewRate WRITE setSlewRate NOTIFY slewRateChanged)
+        /**
+         * The meridian flip and the limits: flip (bool), flipOffset (degrees past the meridian), altitudeLimits
+         * (bool), minAltitude, maxAltitude (degrees), haLimit (bool), maxHourAngle (hours).
+         */
+        Q_PROPERTY(QVariantMap safety READ safety NOTIFY safetyChanged)
+        /** What the meridian flip is doing, as the Mount module says it. */
+        Q_PROPERTY(QString flipStatus READ flipStatus NOTIFY flipStatusChanged)
 
     public:
         explicit MountBridge(QObject *parent = nullptr);
@@ -154,10 +161,20 @@ class MountBridge : public ModuleBridge
         /** Stops the manual moves on both axes. */
         Q_INVOKABLE void stopMoving();
 
+        QVariantMap safety() const;
+        /** Changes one value of safety, through the Mount module, which saves it. */
+        Q_INVOKABLE void setSafety(const QString &key, const QVariant &value);
+        QString flipStatus() const
+        {
+            return m_FlipStatus;
+        }
+
     Q_SIGNALS:
         void coordsChanged();
         void stateChanged();
         void slewRateChanged();
+        void safetyChanged();
+        void flipStatusChanged();
 
     protected:
         void connectModule(QObject *module) override;
@@ -167,7 +184,7 @@ class MountBridge : public ModuleBridge
         Ekos::Mount *mount() const;
         void setState(int status);
 
-        QString m_RA, m_Dec, m_Alt, m_Az, m_HourAngle, m_PierSide;
+        QString m_RA, m_Dec, m_Alt, m_Az, m_HourAngle, m_PierSide, m_FlipStatus;
         bool m_Parked {false};
         bool m_Tracking {false};
         bool m_Slewing {false};

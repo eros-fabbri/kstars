@@ -78,60 +78,112 @@ ColumnLayout {
         spacing: Theme.padding
         Layout.fillWidth: true
 
-        Card {
-            title: qsTr("Go to")
-            available: mount.available
+        ColumnLayout {
+            spacing: Theme.padding
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignTop
 
-            Text {
-                text: qsTr("Object name, as in the KStars catalogs: M 42, NGC 7000, Vega…")
-                color: Theme.textMuted
-                font.pixelSize: Theme.fontSmall
-                wrapMode: Text.WordWrap
+            Card {
+                title: qsTr("Go to")
+                available: mount.available
                 Layout.fillWidth: true
-            }
-            RowLayout {
-                spacing: Theme.spacing
-                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
 
-                TextField {
-                    id: targetField
-                    placeholderText: qsTr("Target")
-                    color: Theme.text
-                    placeholderTextColor: Theme.textMuted
-                    font.pixelSize: Theme.fontNormal
-                    implicitHeight: 40
+                Text {
+                    text: qsTr("Object name, as in the KStars catalogs: M 42, NGC 7000, Vega…")
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontSmall
+                    wrapMode: Text.WordWrap
                     Layout.fillWidth: true
-                    background: Rectangle {
-                        radius: Theme.radius - 2
-                        color: Theme.surfaceRaised
-                        border.color: targetField.activeFocus ? Theme.accent : Theme.border
-                    }
-                    onAccepted: goButton.go()
                 }
-                ActionButton {
-                    id: goButton
-                    text: qsTr("Slew")
-                    kind: "primary"
-                    enabled: targetField.text.trim() !== "" && !mount.parked
-                    onClicked: go()
+                RowLayout {
+                    spacing: Theme.spacing
+                    Layout.fillWidth: true
 
-                    function go() {
-                        if (!enabled)
-                            return
-                        if (!mount.gotoTarget(targetField.text))
-                            gotoError.text = qsTr("Unknown object: %1").arg(targetField.text.trim())
-                        else
-                            gotoError.text = ""
+                    TextField {
+                        id: targetField
+                        placeholderText: qsTr("Target")
+                        color: Theme.text
+                        placeholderTextColor: Theme.textMuted
+                        font.pixelSize: Theme.fontNormal
+                        implicitHeight: 40
+                        Layout.fillWidth: true
+                        background: Rectangle {
+                            radius: Theme.radius - 2
+                            color: Theme.surfaceRaised
+                            border.color: targetField.activeFocus ? Theme.accent : Theme.border
+                        }
+                        onAccepted: goButton.go()
                     }
+                    ActionButton {
+                        id: goButton
+                        text: qsTr("Slew")
+                        kind: "primary"
+                        enabled: targetField.text.trim() !== "" && !mount.parked
+                        onClicked: go()
+
+                        function go() {
+                            if (!enabled)
+                                return
+                            if (!mount.gotoTarget(targetField.text))
+                                gotoError.text = qsTr("Unknown object: %1").arg(targetField.text.trim())
+                            else
+                                gotoError.text = ""
+                        }
+                    }
+                }
+                Text {
+                    id: gotoError
+                    visible: text !== ""
+                    color: Theme.danger
+                    font.pixelSize: Theme.fontSmall
                 }
             }
-            Text {
-                id: gotoError
-                visible: text !== ""
-                color: Theme.danger
-                font.pixelSize: Theme.fontSmall
+
+            Card {
+                title: qsTr("Control")
+                available: mount.available
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignTop
+
+                RowLayout {
+                    spacing: Theme.spacing
+                    Layout.fillWidth: true
+
+                    Text {
+                        text: qsTr("Tracking")
+                        color: Theme.text
+                        font.pixelSize: Theme.fontNormal
+                        Layout.fillWidth: true
+                    }
+                    Switch {
+                        id: trackingSwitch
+                        checked: mount.tracking
+                        enabled: !mount.parked
+                        onToggled: {
+                            mount.setTracking(checked)
+                            // Toggling replaced the binding: follow the mount again, which confirms the change.
+                            checked = Qt.binding(function() { return mount.tracking })
+                        }
+                    }
+                }
+                RowLayout {
+                    spacing: Theme.spacing
+                    Layout.fillWidth: true
+
+                    ActionButton {
+                        text: mount.parked ? qsTr("Unpark") : qsTr("Park")
+                        enabled: mount.canPark
+                        onClicked: mount.parked ? mount.unpark() : mount.park()
+                        Layout.fillWidth: true
+                    }
+                    ActionButton {
+                        text: qsTr("Stop")
+                        kind: "danger"
+                        onClicked: mount.abort()
+                        Layout.fillWidth: true
+                    }
+                }
             }
         }
 
@@ -185,50 +237,125 @@ ColumnLayout {
         }
 
         Card {
-            title: qsTr("Control")
+            id: safetyCard
+            title: qsTr("Meridian flip and limits")
+            status: mount.flipStatus
             available: mount.available
-            Layout.preferredWidth: 360
+            Layout.preferredWidth: 400
             Layout.alignment: Qt.AlignTop
 
-            RowLayout {
-                spacing: Theme.spacing
+            readonly property var safety: mount.safety
+
+            // Writes a number field, then shows the value the mount kept.
+            function setNumber(key, field) {
+                const value = Number(field.text.replace(",", "."))
+                if (field.text !== "" && !isNaN(value) && value !== safety[key])
+                    mount.setSafety(key, value)
+                field.text = Number(safetyCard.safety[key]).toFixed(key === "maxHourAngle" ? 2 : 1)
+            }
+
+            ColumnLayout {
+                spacing: Theme.padding
                 Layout.fillWidth: true
 
-                Text {
-                    text: qsTr("Tracking")
-                    color: Theme.text
-                    font.pixelSize: Theme.fontNormal
+                ColumnLayout {
+                    spacing: 6
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+
+                    CheckRow {
+                        text: qsTr("Meridian flip")
+                        hint: qsTr("Flip when the target passes the meridian")
+                        checked: safetyCard.safety.flip === true
+                        onToggled: mount.setSafety("flip", checked)
+                        Layout.fillWidth: true
+                    }
+                    FieldLabel { text: qsTr("Degrees past the meridian") }
+                    InputField {
+                        id: flipField
+                        text: Number(safetyCard.safety.flipOffset || 0).toFixed(1)
+                        enabled: safetyCard.safety.flip === true
+                        validator: RegularExpressionValidator { regularExpression: /[0-9]{0,3}([.,][0-9]*)?/ }
+                        onEditingFinished: safetyCard.setNumber("flipOffset", flipField)
+                        Layout.fillWidth: true
+                    }
                 }
-                Switch {
-                    id: trackingSwitch
-                    checked: mount.tracking
-                    enabled: !mount.parked
-                    onToggled: {
-                        mount.setTracking(checked)
-                        // Toggling replaced the binding: follow the mount again, which confirms the change.
-                        checked = Qt.binding(function() { return mount.tracking })
+
+                ColumnLayout {
+                    spacing: 6
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+
+                    CheckRow {
+                        text: qsTr("Altitude limits")
+                        hint: qsTr("Stop the mount outside these altitudes")
+                        checked: safetyCard.safety.altitudeLimits === true
+                        onToggled: mount.setSafety("altitudeLimits", checked)
+                        Layout.fillWidth: true
+                    }
+                    RowLayout {
+                        spacing: Theme.spacing
+                        Layout.fillWidth: true
+
+                        ColumnLayout {
+                            spacing: 6
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            FieldLabel { text: qsTr("Minimum (°)") }
+                            InputField {
+                                id: minAltField
+                                text: Number(safetyCard.safety.minAltitude || 0).toFixed(1)
+                                enabled: safetyCard.safety.altitudeLimits === true
+                                validator: RegularExpressionValidator { regularExpression: /-?[0-9]{0,2}([.,][0-9]*)?/ }
+                                onEditingFinished: safetyCard.setNumber("minAltitude", minAltField)
+                                Layout.fillWidth: true
+                            }
+                        }
+                        ColumnLayout {
+                            spacing: 6
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            FieldLabel { text: qsTr("Maximum (°)") }
+                            InputField {
+                                id: maxAltField
+                                text: Number(safetyCard.safety.maxAltitude || 90).toFixed(1)
+                                enabled: safetyCard.safety.altitudeLimits === true
+                                validator: RegularExpressionValidator { regularExpression: /-?[0-9]{0,2}([.,][0-9]*)?/ }
+                                onEditingFinished: safetyCard.setNumber("maxAltitude", maxAltField)
+                                Layout.fillWidth: true
+                            }
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    spacing: 6
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.alignment: Qt.AlignTop
+
+                    CheckRow {
+                        text: qsTr("Hour angle limit")
+                        hint: qsTr("Stop tracking this far past the meridian")
+                        checked: safetyCard.safety.haLimit === true
+                        onToggled: mount.setSafety("haLimit", checked)
+                        Layout.fillWidth: true
+                    }
+                    FieldLabel { text: qsTr("Hours past the meridian") }
+                    InputField {
+                        id: haField
+                        text: Number(safetyCard.safety.maxHourAngle || 0).toFixed(2)
+                        enabled: safetyCard.safety.haLimit === true
+                        validator: RegularExpressionValidator { regularExpression: /-?[0-9]?([.,][0-9]*)?/ }
+                        onEditingFinished: safetyCard.setNumber("maxHourAngle", haField)
+                        Layout.fillWidth: true
                     }
                 }
             }
-            RowLayout {
-                spacing: Theme.spacing
-                Layout.fillWidth: true
-
-                ActionButton {
-                    text: mount.parked ? qsTr("Unpark") : qsTr("Park")
-                    enabled: mount.canPark
-                    onClicked: mount.parked ? mount.unpark() : mount.park()
-                    Layout.fillWidth: true
-                }
-                ActionButton {
-                    text: qsTr("Stop")
-                    kind: "danger"
-                    onClicked: mount.abort()
-                    Layout.fillWidth: true
-                }
-            }
         }
+
     }
 
     Item { Layout.fillHeight: true }
