@@ -6,6 +6,7 @@
 
 import QtQuick
 import QtQuick.Controls.Basic
+import QtQuick.Dialogs
 import QtQuick.Layouts
 import org.kde.kstars.ekosquick
 
@@ -50,11 +51,19 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        spacing: Theme.padding
+    // Scrolls instead of making the page taller than the window.
+    ScrollView {
+        id: sideColumn
+        clip: true
+        contentWidth: availableWidth
         Layout.preferredWidth: 380
         Layout.maximumWidth: 420
+        Layout.preferredHeight: 0
         Layout.fillHeight: true
+
+    ColumnLayout {
+        width: sideColumn.availableWidth
+        spacing: Theme.padding
 
         Card {
             title: qsTr("Plate solving")
@@ -122,6 +131,124 @@ ColumnLayout {
                 onClicked: align.busy ? align.abort() : align.captureAndSolve()
                 Layout.fillWidth: true
             }
+            ActionButton {
+                text: qsTr("Load an image and go there…")
+                enabled: !align.busy
+                onClicked: imageDialog.open()
+                Layout.fillWidth: true
+            }
+            Text {
+                id: loadError
+                visible: text !== ""
+                color: Theme.danger
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
+
+        Card {
+            id: solverCard
+            title: qsTr("Capture settings")
+            available: align.available
+            Layout.fillWidth: true
+
+            readonly property var solver: align.solverSettings
+            readonly property var isos: solver.isos ? Array.from(solver.isos) : []
+            readonly property var filters: solver.filters ? Array.from(solver.filters) : []
+
+            GridLayout {
+                columns: 2
+                columnSpacing: Theme.spacing
+                rowSpacing: 6
+                enabled: !align.busy
+                Layout.fillWidth: true
+
+                FieldLabel { text: qsTr("Exposure (s)") }
+                FieldLabel { text: qsTr("Binning") }
+                InputField {
+                    id: alignExposure
+                    text: String(solverCard.solver.exposure || 1)
+                    validator: RegularExpressionValidator { regularExpression: /[0-9]{0,3}([.,][0-9]*)?/ }
+                    onEditingFinished: {
+                        align.setSolverSetting("exposure", Number(text.replace(",", ".")))
+                        text = String(solverCard.solver.exposure)
+                    }
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                ChoiceBox {
+                    model: solverCard.solver.binnings || []
+                    currentIndex: solverCard.solver.binning === undefined ? -1 : solverCard.solver.binning
+                    onActivated: function(index) { align.setSolverSetting("binning", index) }
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+
+                FieldLabel {
+                    text: solverCard.isos.length > 0 ? qsTr("ISO") : qsTr("Gain")
+                    Layout.topMargin: 4
+                }
+                FieldLabel { text: qsTr("Filter"); Layout.topMargin: 4 }
+                Item {
+                    implicitHeight: 40
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+
+                    ChoiceBox {
+                        anchors.fill: parent
+                        visible: solverCard.isos.length > 0
+                        model: solverCard.isos
+                        currentIndex: solverCard.isos.indexOf(solverCard.solver.iso)
+                        onActivated: function(index) { align.setSolverSetting("iso", solverCard.isos[index]) }
+                    }
+                    InputField {
+                        id: alignGain
+                        anchors.fill: parent
+                        visible: solverCard.isos.length === 0
+                        enabled: solverCard.solver.hasGain === true
+                        text: solverCard.solver.hasGain ? String(solverCard.solver.gain) : ""
+                        placeholderText: qsTr("None")
+                        validator: RegularExpressionValidator { regularExpression: /[0-9]*([.,][0-9]*)?/ }
+                        onEditingFinished: align.setSolverSetting("gain", Number(text.replace(",", ".")))
+                    }
+                }
+                ChoiceBox {
+                    // Without a filter wheel the box stays, so that the grid keeps its columns.
+                    enabled: solverCard.filters.length > 0
+                    model: solverCard.filters.length > 0 ? solverCard.filters : [qsTr("None")]
+                    currentIndex: Math.max(0, solverCard.filters.indexOf(solverCard.solver.filter))
+                    onActivated: function(index) { align.setSolverSetting("filter", solverCard.filters[index]) }
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+
+                FieldLabel { text: qsTr("Accuracy (\")"); Layout.topMargin: 4 }
+                FieldLabel { text: qsTr("Settle after slew (ms)"); Layout.topMargin: 4 }
+                InputField {
+                    id: accuracyField
+                    text: String(solverCard.solver.accuracy || 30)
+                    validator: IntValidator { bottom: 1; top: 1200 }
+                    onEditingFinished: align.setSolverSetting("accuracy", parseInt(text))
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                InputField {
+                    id: settlingField
+                    text: String(solverCard.solver.settling || 0)
+                    validator: IntValidator { bottom: 0; top: 15000 }
+                    onEditingFinished: align.setSolverSetting("settling", parseInt(text))
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+            }
+            CheckRow {
+                text: qsTr("Subtract a dark frame")
+                checked: solverCard.solver.darkFrame === true
+                enabled: !align.busy
+                onToggled: align.setSolverSetting("darkFrame", checked)
+                Layout.fillWidth: true
+            }
         }
 
         Card {
@@ -156,10 +283,19 @@ ColumnLayout {
             }
         }
 
-        Item { Layout.fillHeight: true }
+    }
     }
     }
 
     PolarPanel {}
+    }
+
+    FileDialog {
+        id: imageDialog
+        title: qsTr("Load an image")
+        nameFilters: [qsTr("Images (*.fits *.fit *.fts *.xisf *.jpg *.jpeg *.png *.cr2 *.cr3 *.nef *.arw *.dng)")]
+        onAccepted: {
+            loadError.text = align.loadAndSlew(selectedFile) ? "" : qsTr("Could not load %1").arg(selectedFile.toString())
+        }
     }
 }

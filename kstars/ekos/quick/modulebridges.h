@@ -352,6 +352,13 @@ class AlignBridge : public ModuleBridge
          */
         Q_PROPERTY(QVariantMap polarSettings READ polarSettings NOTIFY polarSettingsChanged)
 
+        /**
+         * The capture and solve settings: exposure (s) with exposureMin and exposureMax, hasGain and gain,
+         * isos and iso (when the camera has ISO), binnings and binning (index), filters and filter (text,
+         * when there is a filter wheel), accuracy ("), settling (ms), darkFrame.
+         */
+        Q_PROPERTY(QVariantMap solverSettings READ solverSettings NOTIFY solverSettingsChanged)
+
     public:
         /** What Align does with a solution, as in the Align module (GOTO_SYNC, GOTO_SLEW, GOTO_NOTHING). */
         enum SolverAction
@@ -410,6 +417,11 @@ class AlignBridge : public ModuleBridge
         Q_INVOKABLE void startPolarRefresh();
         Q_INVOKABLE void setPolarSetting(const QString &key, const QVariant &value);
 
+        QVariantMap solverSettings() const;
+        Q_INVOKABLE void setSolverSetting(const QString &key, const QVariant &value);
+        /** Solves an image file, then syncs the mount and slews to where the image was taken. */
+        Q_INVOKABLE bool loadAndSlew(const QUrl &fileUrl);
+
     Q_SIGNALS:
         void stateChanged();
         void solverActionChanged();
@@ -417,6 +429,7 @@ class AlignBridge : public ModuleBridge
         void polarChanged();
         void polarErrorChanged();
         void polarSettingsChanged();
+        void solverSettingsChanged();
 
     protected:
         void connectModule(QObject *module) override;

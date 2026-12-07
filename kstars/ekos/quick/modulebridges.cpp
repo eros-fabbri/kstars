@@ -731,6 +731,100 @@ void AlignBridge::connectModule(QObject *module)
     }
     Q_EMIT polarChanged();
     Q_EMIT polarSettingsChanged();
+
+    // Solver settings changed here, in Classic Ekos, or by a new camera or filter wheel.
+    for (auto combo : {alignModule->alignBinning, alignModule->alignISO, alignModule->alignFilter})
+        connect(combo, &QComboBox::currentIndexChanged, this, &AlignBridge::solverSettingsChanged);
+    for (auto spin : {alignModule->alignExposure, alignModule->alignGain})
+        connect(spin, &QDoubleSpinBox::valueChanged, this, &AlignBridge::solverSettingsChanged);
+    for (auto spin : {alignModule->alignAccuracyThreshold, alignModule->alignSettlingTime})
+        connect(spin, &QSpinBox::valueChanged, this, &AlignBridge::solverSettingsChanged);
+    connect(alignModule->alignDarkFrame, &QCheckBox::toggled, this, &AlignBridge::solverSettingsChanged);
+    connect(alignModule, &Ekos::Align::newStatus, this, &AlignBridge::solverSettingsChanged);
+    Q_EMIT solverSettingsChanged();
+}
+
+QVariantMap AlignBridge::solverSettings() const
+{
+    auto alignModule = align();
+    if (alignModule == nullptr)
+        return {};
+
+    auto items = [](const QComboBox * combo)
+    {
+        QStringList list;
+        for (int i = 0; i < combo->count(); ++i)
+            list << combo->itemText(i);
+        return list;
+    };
+
+    QVariantMap settings =
+    {
+        {QStringLiteral("exposure"), alignModule->alignExposure->value()},
+        {QStringLiteral("exposureMin"), alignModule->alignExposure->minimum()},
+        {QStringLiteral("exposureMax"), alignModule->alignExposure->maximum()},
+        {QStringLiteral("hasGain"), alignModule->alignGain->isEnabled()},
+        {QStringLiteral("gain"), alignModule->alignGain->value()},
+        {QStringLiteral("binnings"), items(alignModule->alignBinning)},
+        {QStringLiteral("binning"), alignModule->alignBinning->currentIndex()},
+        {QStringLiteral("accuracy"), alignModule->alignAccuracyThreshold->value()},
+        {QStringLiteral("settling"), alignModule->alignSettlingTime->value()},
+        {QStringLiteral("darkFrame"), alignModule->alignDarkFrame->isChecked()},
+    };
+    if (alignModule->alignISO->isEnabled() && alignModule->alignISO->count() > 0)
+    {
+        settings[QStringLiteral("isos")] = items(alignModule->alignISO);
+        settings[QStringLiteral("iso")] = alignModule->alignISO->currentText();
+    }
+    if (alignModule->alignFilter->isEnabled() && alignModule->alignFilter->count() > 0)
+    {
+        settings[QStringLiteral("filters")] = items(alignModule->alignFilter);
+        settings[QStringLiteral("filter")] = alignModule->alignFilter->currentText();
+    }
+    return settings;
+}
+
+void AlignBridge::setSolverSetting(const QString &key, const QVariant &value)
+{
+    auto alignModule = align();
+    if (alignModule == nullptr || m_Busy)
+        return;
+
+    // The widgets keep their own ranges, and the Align module saves what they show.
+    if (key == QLatin1String("exposure"))
+        alignModule->alignExposure->setValue(value.toDouble());
+    else if (key == QLatin1String("gain") && alignModule->alignGain->isEnabled())
+        alignModule->alignGain->setValue(value.toDouble());
+    else if (key == QLatin1String("iso") && alignModule->alignISO->isEnabled())
+    {
+        const int index = alignModule->alignISO->findText(value.toString());
+        if (index >= 0)
+            alignModule->alignISO->setCurrentIndex(index);
+    }
+    else if (key == QLatin1String("binning") && value.toInt() >= 0 && value.toInt() < alignModule->alignBinning->count())
+        alignModule->alignBinning->setCurrentIndex(value.toInt());
+    else if (key == QLatin1String("filter") && alignModule->alignFilter->isEnabled())
+        alignModule->setFilter(value.toString());
+    else if (key == QLatin1String("accuracy"))
+        alignModule->alignAccuracyThreshold->setValue(value.toInt());
+    else if (key == QLatin1String("settling"))
+        alignModule->alignSettlingTime->setValue(value.toInt());
+    else if (key == QLatin1String("darkFrame"))
+        alignModule->alignDarkFrame->setChecked(value.toBool());
+    Q_EMIT solverSettingsChanged();
+}
+
+bool AlignBridge::loadAndSlew(const QUrl &fileUrl)
+{
+    auto alignModule = align();
+    if (alignModule == nullptr || m_Busy || !fileUrl.isLocalFile() || !QFileInfo::exists(fileUrl.toLocalFile()))
+        return false;
+    if (!alignModule->loadAndSlew(fileUrl.toLocalFile()))
+        return false;
+    // Loading an image always slews.
+    m_SolverAction = SlewToTargetAction;
+    Q_EMIT solverActionChanged();
+    return true;
 }
 
 Ekos::PolarAlignmentAssistant *AlignBridge::polar() const

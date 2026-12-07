@@ -27,7 +27,8 @@ properties with change signals. QML never touches Ekos objects directly.
   the hour angle limit.
 - **Capture**: the sequence as a job list (type, filter, exposure, count, ISO or gain, binning, delay) to add,
   edit and remove jobs; load and save `.esq` files; target name, start, pause, resume, abort, progress.
-- **Align**: capture and solve, solver action, last solution; in a second tab the polar alignment
+- **Align**: capture and solve, solver action, load an image and go where it was taken, the capture
+  settings (exposure, binning, ISO or gain, filter, accuracy, settling, dark frame), last solution; in a second tab the polar alignment
   assistant: the three images (automatic or manual RA rotations), then the remaining error in azimuth and
   altitude with the arrows of Classic Ekos while the knobs are turned, and its settings.
 - **Focus**: autofocus, single frames, manual moves in or out, HFR and temperature, the autofocus curve and
