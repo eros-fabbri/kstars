@@ -28,6 +28,10 @@
 #include "ekos/manager.h"
 #endif
 
+#if defined(HAVE_INDI) && defined(HAVE_CFITSIO)
+#include "ekos/quick/ekosquickwindow.h"
+#endif
+
 #include <KActionCollection>
 #include <KActionMenu>
 #include <KToggleAction>
@@ -976,7 +980,13 @@ void KStars::datainitFinished()
     applyConfig(false);
 
     //show the window.  must be before kswizard and messageboxes
-    show();
+    // With --ekos-only, the new Ekos interface is the only window: the sky map opens on request.
+    bool showMainWindow = true;
+#if defined(HAVE_INDI) && defined(HAVE_CFITSIO)
+    showMainWindow = !EkosQuick::Window::standalone();
+#endif
+    if (showMainWindow)
+        show();
 
     //Initialize focus
     initFocus();

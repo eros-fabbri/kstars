@@ -23,6 +23,10 @@
 
 #include "config-kstars.h"
 
+#if defined(HAVE_INDI) && defined(HAVE_CFITSIO)
+#include "ekos/quick/ekosquickwindow.h"
+#endif
+
 #if !defined(KSTARS_LITE)
 #include <KAboutData>
 #ifdef HAVE_DBUSADDONS
@@ -254,6 +258,8 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption("paused", i18n("Start with clock paused.")));
     parser.addOption(QCommandLineOption("live-stacker", i18n("Run Live Stacker standalone mode")));
     parser.addOption(QCommandLineOption("ekos-quick", i18n("Open the experimental Ekos interface")));
+    parser.addOption(QCommandLineOption("ekos-only",
+                                        i18n("Show only the experimental Ekos interface, without the sky map")));
 
     // urls to open
     parser.addPositionalArgument(QStringLiteral("urls"), i18n("FITS file(s) to open."),
@@ -480,10 +486,20 @@ int main(int argc, char *argv[])
     });
 #endif // HAVE_DBUSADDONS
 
+    bool openEkosQuick = parser.isSet("ekos-quick");
+#if defined(HAVE_INDI) && defined(HAVE_CFITSIO)
+    // Must be set before KStars creates its main window, which then stays hidden.
+    if (parser.isSet("ekos-only"))
+    {
+        EkosQuick::Window::setStandalone(true);
+        openEkosQuick = true;
+    }
+#endif
+
     KStars::createInstance(true, !parser.isSet("paused"), datestring);
 
     // Opened once the event loop runs, after the main window.
-    if (parser.isSet("ekos-quick") && KStars::Instance())
+    if (openEkosQuick && KStars::Instance())
         QMetaObject::invokeMethod(KStars::Instance(), "slotEkosQuick", Qt::QueuedConnection);
 
     // no session.. just start up normally

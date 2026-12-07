@@ -17,15 +17,18 @@ ApplicationWindow {
     height: 820
     minimumWidth: 980
     minimumHeight: 640
-    title: qsTr("Ekos")
+    title: ekos.standalone ? qsTr("KStars — Ekos") : qsTr("Ekos")
     color: Theme.background
 
     readonly property var pages: [
         { name: qsTr("Session"), symbol: "◎" },
         { name: qsTr("Mount"), symbol: "⌖" },
         { name: qsTr("Capture"), symbol: "◉" },
+        { name: qsTr("Focus"), symbol: "◐" },
         { name: qsTr("Align"), symbol: "✦" },
         { name: qsTr("Guide"), symbol: "⊕" },
+        { name: qsTr("Scheduler"), symbol: "☷" },
+        { name: qsTr("Equipment"), symbol: "⚙" },
         { name: qsTr("Log"), symbol: "≡" }
     ]
     property int currentPage: 0
@@ -79,20 +82,33 @@ ApplicationWindow {
                     Layout.bottomMargin: Theme.spacing
                 }
 
-                Repeater {
+                // Scrolls when the window is too short for every page.
+                ListView {
+                    id: navList
                     model: window.pages
-                    delegate: NavButton {
+                    spacing: 4
+                    clip: true
+                    interactive: contentHeight > height
+                    boundsBehavior: Flickable.StopAtBounds
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+
+                    delegate: Item {
                         required property var modelData
                         required property int index
-                        text: modelData.name
-                        symbol: modelData.symbol
-                        active: window.currentPage === index
-                        onClicked: window.currentPage = index
-                        Layout.alignment: Qt.AlignHCenter
+                        width: navList.width
+                        height: navButton.implicitHeight
+
+                        NavButton {
+                            id: navButton
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: parent.modelData.name
+                            symbol: parent.modelData.symbol
+                            active: window.currentPage === parent.index
+                            onClicked: window.currentPage = parent.index
+                        }
                     }
                 }
-
-                Item { Layout.fillHeight: true }
 
                 NavButton {
                     text: Theme.nightMode ? qsTr("Day") : qsTr("Night")
@@ -164,6 +180,12 @@ ApplicationWindow {
                         text: qsTr("Classic Ekos")
                         onClicked: ekos.showClassicEkos()
                     }
+                    ActionButton {
+                        // Alone, this window hides the sky map: give a way back to it.
+                        visible: ekos.standalone
+                        text: qsTr("Sky map")
+                        onClicked: ekos.showSkyMap()
+                    }
                 }
             }
 
@@ -176,8 +198,11 @@ ApplicationWindow {
                 SessionPage {}
                 MountPage {}
                 CapturePage {}
+                FocusPage {}
                 AlignPage {}
                 GuidePage {}
+                SchedulerPage {}
+                EquipmentPage {}
                 LogPage {}
             }
         }

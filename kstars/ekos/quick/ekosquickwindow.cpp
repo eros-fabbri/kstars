@@ -9,6 +9,7 @@
 #include "ekosbridge.h"
 #include "kstars.h"
 
+#include <QCloseEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickWindow>
@@ -20,6 +21,12 @@ namespace EkosQuick
 {
 
 Window *Window::s_Instance = nullptr;
+bool Window::s_Standalone = false;
+
+void Window::setStandalone(bool standalone)
+{
+    s_Standalone = standalone;
+}
 
 void Window::show()
 {
@@ -57,6 +64,9 @@ Window::Window(QObject *parent) : QObject(parent)
         qmlRegisterUncreatableType<CaptureBridge>(uri, 1, 0, "CaptureBridge", reason);
         qmlRegisterUncreatableType<AlignBridge>(uri, 1, 0, "AlignBridge", reason);
         qmlRegisterUncreatableType<GuideBridge>(uri, 1, 0, "GuideBridge", reason);
+        qmlRegisterUncreatableType<FocusBridge>(uri, 1, 0, "FocusBridge", reason);
+        qmlRegisterUncreatableType<SchedulerBridge>(uri, 1, 0, "SchedulerBridge", reason);
+        qmlRegisterUncreatableType<ProfileBridge>(uri, 1, 0, "ProfileBridge", reason);
         typesRegistered = true;
     }
 
@@ -74,6 +84,11 @@ Window::Window(QObject *parent) : QObject(parent)
     }
 
     m_Window = qobject_cast<QQuickWindow *>(m_Engine->rootObjects().constFirst());
+
+    // Alone, this window stands for KStars: closing it closes KStars, which saves its settings and
+    // asks before stopping a running Ekos session.
+    if (s_Standalone && m_Window)
+        m_Window->installEventFilter(this);
 }
 
 Window::~Window()
@@ -82,6 +97,21 @@ Window::~Window()
     delete m_Engine;
     m_Engine = nullptr;
     s_Instance = nullptr;
+}
+
+bool Window::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_Window && event->type() == QEvent::Close)
+    {
+        auto kstars = KStars::Instance();
+        // KStars refuses to close while it is still loading: this window stays open then.
+        if (kstars && !kstars->close())
+        {
+            event->ignore();
+            return true;
+        }
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 void Window::raise()

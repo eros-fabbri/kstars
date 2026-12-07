@@ -8,11 +8,18 @@
 
 #include "ekos/align/align.h"
 #include "ekos/capture/capture.h"
+#include "ekos/focus/focus.h"
+#include "ekos/focus/focusmodule.h"
 #include "ekos/guide/guide.h"
 #include "ekos/mount/mount.h"
+#include "ekos/scheduler/scheduler.h"
+#include "ekos/scheduler/schedulerjob.h"
+#include "ekos/scheduler/schedulermodulestate.h"
+#include "ekos/scheduler/schedulerprocess.h"
 #include "indi/indimount.h"
 #include "skypoint.h"
 
+#include <QJsonObject>
 #include <QTime>
 #include <QUrl>
 
@@ -477,6 +484,324 @@ bool GuideBridge::abort()
 {
     auto guide = guideModule();
     return guide && guide->abort();
+}
+
+////////////////////////////////////////////////////////////////////////////
+// Focus
+////////////////////////////////////////////////////////////////////////////
+
+namespace
+{
+// How many HFR values the focus history keeps.
+constexpr int FocusHistoryLength = 120;
+}
+
+FocusBridge::FocusBridge(QObject *parent) : ModuleBridge(parent)
+{
+}
+
+Ekos::FocusModule *FocusBridge::focusModule() const
+{
+    return qobject_cast<Ekos::FocusModule *>(m_Module.data());
+}
+
+bool FocusBridge::follows(const QString &trainName)
+{
+    // Until the bridge knows the main train, it follows the first train it hears about.
+    if (m_Train.isEmpty() && !trainName.isEmpty())
+    {
+        m_Train = trainName;
+        Q_EMIT stateChanged();
+    }
+    return trainName.isEmpty() || trainName == m_Train;
+}
+
+void FocusBridge::connectModule(QObject *module)
+{
+    auto focus = qobject_cast<Ekos::FocusModule *>(module);
+    if (focus == nullptr)
+        return;
+
+    // Do not use mainFocuser(): it creates a focuser when there is none yet.
+    if (focus->focuserCount() > 0)
+        m_Train = focus->focuser(0)->opticalTrain();
+
+    connect(focus, &Ekos::FocusModule::newStatus, this, [this](Ekos::FocusState state, const QString & trainName)
+    {
+        if (follows(trainName))
+            setState(state);
+    });
+    connect(focus, &Ekos::FocusModule::newHFR, this, [this](double hfr, int position, bool inAutofocus,
+            const QString & trainName)
+    {
+        if (!follows(trainName))
+            return;
+
+        m_HFR = hfr;
+        if (position >= 0)
+            m_Position = position;
+        // A failed measurement is reported with a negative HFR.
+        if (hfr > 0)
+        {
+            m_History.append(hfr);
+            while (m_History.size() > FocusHistoryLength)
+                m_History.removeFirst();
+            if (inAutofocus)
+            {
+                m_Curve.append(QVariantMap{{QStringLiteral("position"), position}, {QStringLiteral("hfr"), hfr}});
+                Q_EMIT curveChanged();
+            }
+        }
+        Q_EMIT measurementChanged();
+    });
+    connect(focus, &Ekos::FocusModule::newFocusTemperatureDelta, this, [this](double, double absTemperature,
+            const QString & trainName)
+    {
+        if (!follows(trainName))
+            return;
+        m_HasTemperature = !std::isnan(absTemperature) && absTemperature > -273;
+        m_Temperature = absTemperature;
+        Q_EMIT measurementChanged();
+    });
+    connect(focus, &Ekos::FocusModule::autofocusStarting, this, [this](double, const QString &, Ekos::AutofocusReason,
+            const QString &, const QString & trainName)
+    {
+        if (!follows(trainName))
+            return;
+        m_Curve.clear();
+        m_AutofocusRunning = true;
+        m_LastResult.clear();
+        Q_EMIT curveChanged();
+        Q_EMIT stateChanged();
+    });
+    connect(focus, &Ekos::FocusModule::autofocusComplete, this, [this](double, const QString &, const QString &,
+            const bool, const QString &, const QString &, const QString & trainName)
+    {
+        if (!follows(trainName))
+            return;
+        m_AutofocusRunning = false;
+        m_LastResult = tr("Autofocus complete at position %1, HFR %2")
+                       .arg(m_Position).arg(m_HFR, 0, 'f', 2);
+        Q_EMIT stateChanged();
+    });
+    connect(focus, &Ekos::FocusModule::autofocusAborted, this, [this](const QString &, const QString &, const bool,
+            const Ekos::AutofocusFailReason, const QString & failInfo, const QString & trainName)
+    {
+        if (!follows(trainName))
+            return;
+        m_AutofocusRunning = false;
+        m_LastResult = failInfo.isEmpty() ? tr("Autofocus failed") : tr("Autofocus failed: %1").arg(failInfo);
+        Q_EMIT stateChanged();
+    });
+
+    if (!m_Train.isEmpty())
+        setState(focus->status(m_Train));
+    Q_EMIT stateChanged();
+}
+
+void FocusBridge::clear()
+{
+    m_Train.clear();
+    m_Busy = m_AutofocusRunning = false;
+    m_HFR = 0;
+    m_Position = 0;
+    m_HasTemperature = false;
+    m_Temperature = 0;
+    m_Curve.clear();
+    m_History.clear();
+    m_LastResult.clear();
+    Q_EMIT stateChanged();
+    Q_EMIT measurementChanged();
+    Q_EMIT curveChanged();
+}
+
+void FocusBridge::setState(int state)
+{
+    const auto focusState = static_cast<Ekos::FocusState>(state);
+    m_Busy = focusState == Ekos::FOCUS_PROGRESS || focusState == Ekos::FOCUS_FRAMING
+             || focusState == Ekos::FOCUS_WAITING || focusState == Ekos::FOCUS_CHANGING_FILTER;
+    if (!m_Busy)
+        m_AutofocusRunning = false;
+    setStatusText(Ekos::getFocusStatusString(focusState));
+    Q_EMIT stateChanged();
+}
+
+bool FocusBridge::autoFocus()
+{
+    auto focus = focusModule();
+    return focus && !m_Train.isEmpty() && focus->start(m_Train);
+}
+
+bool FocusBridge::capture()
+{
+    auto focus = focusModule();
+    return focus && !m_Train.isEmpty() && focus->capture(m_Train);
+}
+
+bool FocusBridge::focusIn(int steps)
+{
+    auto focus = focusModule();
+    return focus && !m_Train.isEmpty() && focus->focusIn(m_Train, steps > 0 ? steps : -1);
+}
+
+bool FocusBridge::focusOut(int steps)
+{
+    auto focus = focusModule();
+    return focus && !m_Train.isEmpty() && focus->focusOut(m_Train, steps > 0 ? steps : -1);
+}
+
+void FocusBridge::abort()
+{
+    auto focus = focusModule();
+    if (focus && !m_Train.isEmpty())
+        focus->abort(m_Train);
+}
+
+////////////////////////////////////////////////////////////////////////////
+// Scheduler
+////////////////////////////////////////////////////////////////////////////
+
+SchedulerBridge::SchedulerBridge(QObject *parent) : ModuleBridge(parent)
+{
+    updateNight();
+}
+
+Ekos::Scheduler *SchedulerBridge::scheduler() const
+{
+    return qobject_cast<Ekos::Scheduler *>(m_Module.data());
+}
+
+void SchedulerBridge::connectModule(QObject *module)
+{
+    auto scheduler = qobject_cast<Ekos::Scheduler *>(module);
+    if (scheduler == nullptr)
+        return;
+
+    connect(scheduler, &Ekos::Scheduler::newStatus, this, [this](Ekos::SchedulerState state)
+    {
+        setState(state);
+    });
+    connect(scheduler, &Ekos::Scheduler::newTarget, this, [this](const QString & target)
+    {
+        m_CurrentTarget = target;
+        Q_EMIT stateChanged();
+    });
+    connect(scheduler, &Ekos::Scheduler::jobsUpdated, this, &SchedulerBridge::setJobs);
+
+    setState(scheduler->moduleState()->schedulerState());
+    setJobs(scheduler->moduleState()->getJSONJobs());
+    updateNight();
+}
+
+void SchedulerBridge::clear()
+{
+    m_State = Idle;
+    m_CurrentTarget.clear();
+    m_Jobs.clear();
+    Q_EMIT stateChanged();
+    Q_EMIT jobsChanged();
+}
+
+void SchedulerBridge::setState(int state)
+{
+    m_State = static_cast<State>(state);
+    if (!running())
+        m_CurrentTarget.clear();
+
+    static const QStringList names =
+    {
+        tr("Idle"), tr("Starting up"), tr("Running"), tr("Paused"), tr("Shutting down"), tr("Aborted"), tr("Loading")
+    };
+    setStatusText(names.value(state));
+    Q_EMIT stateChanged();
+}
+
+void SchedulerBridge::setJobs(const QJsonArray &jobs)
+{
+    m_Jobs.clear();
+    for (const auto &value : jobs)
+    {
+        const QJsonObject job = value.toObject();
+        const int state = job[QStringLiteral("state")].toInt();
+        const int required = job[QStringLiteral("sequenceCount")].toInt();
+        const int completed = job[QStringLiteral("completedCount")].toInt();
+
+        QString status = Ekos::SchedulerJob::jobStatusString(static_cast<Ekos::SchedulerJobStatus>(state));
+        // The Scheduler names states in capitals ("SCHEDULED"): show them as words.
+        if (!status.isEmpty())
+            status = status.at(0) + status.mid(1).toLower();
+
+        const auto text = [&job](const char *key)
+        {
+            const QString value = job[QLatin1String(key)].toString();
+            return value == QLatin1String("--") ? QString() : value;
+        };
+        // Invalid when the job has no schedule.
+        const auto time = [&text](const char *key)
+        {
+            return QDateTime::fromString(text(key), Qt::ISODate);
+        };
+
+        m_Jobs.append(QVariantMap
+        {
+            {QStringLiteral("name"), job[QStringLiteral("name")].toString()},
+            {QStringLiteral("state"), state},
+            {QStringLiteral("status"), status},
+            {QStringLiteral("altitude"), job[QStringLiteral("altitude")].toDouble()},
+            {QStringLiteral("startup"), text("startupFormatted")},
+            {QStringLiteral("end"), text("endFormatted")},
+            {QStringLiteral("startTime"), time("startupTime")},
+            {QStringLiteral("endTime"), time("completionTime")},
+            {QStringLiteral("progress"), required > 0 ? qBound(0.0, double(completed) / required, 1.0) : 0.0},
+            {QStringLiteral("frames"), QString("%1/%2").arg(completed).arg(required)},
+            {QStringLiteral("repeats"), job[QStringLiteral("repeatsRequired")].toInt()},
+            {QStringLiteral("minAltitude"), job[QStringLiteral("minAltitude")].toDouble()},
+            {QStringLiteral("sequence"), QUrl(job[QStringLiteral("sequence")].toString()).fileName()},
+        });
+    }
+    Q_EMIT jobsChanged();
+}
+
+void SchedulerBridge::updateNight()
+{
+    QDateTime dawn, dusk;
+    Ekos::SchedulerModuleState::calculateDawnDusk(QDateTime(), dawn, dusk);
+    if (dawn == m_Dawn && dusk == m_Dusk)
+        return;
+    m_Dawn = dawn;
+    m_Dusk = dusk;
+    Q_EMIT nightChanged();
+}
+
+void SchedulerBridge::start()
+{
+    if (auto scheduler = this->scheduler())
+        scheduler->process()->start();
+}
+
+void SchedulerBridge::stop()
+{
+    if (auto scheduler = this->scheduler())
+        scheduler->process()->stop();
+}
+
+void SchedulerBridge::pause()
+{
+    if (auto scheduler = this->scheduler())
+        scheduler->process()->setPaused();
+}
+
+bool SchedulerBridge::loadSchedule(const QUrl &fileUrl)
+{
+    auto scheduler = this->scheduler();
+    return scheduler && fileUrl.isLocalFile() && scheduler->process()->loadScheduler(fileUrl.toLocalFile());
+}
+
+void SchedulerBridge::evaluate()
+{
+    if (auto scheduler = this->scheduler())
+        scheduler->process()->startJobEvaluation();
+    updateNight();
 }
 
 }

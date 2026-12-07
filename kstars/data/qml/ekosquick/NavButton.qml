@@ -15,7 +15,7 @@ AbstractButton {
     property bool active: false
 
     implicitWidth: 84
-    implicitHeight: 68
+    implicitHeight: 62
     hoverEnabled: true
 
     background: Rectangle {
@@ -40,7 +40,7 @@ AbstractButton {
         Text {
             text: nav.symbol
             color: nav.active ? Theme.accent : Theme.textMuted
-            font.pixelSize: 22
+            font.pixelSize: 20
             anchors.horizontalCenter: parent.horizontalCenter
         }
         Text {

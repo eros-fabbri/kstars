@@ -48,15 +48,25 @@
         <file>qml/ekosquick/AlignPage.qml</file>
         <file>qml/ekosquick/CapturePage.qml</file>
         <file>qml/ekosquick/Card.qml</file>
+        <file>qml/ekosquick/CheckRow.qml</file>
+        <file>qml/ekosquick/ChoiceBox.qml</file>
+        <file>qml/ekosquick/EquipmentPage.qml</file>
+        <file>qml/ekosquick/FieldLabel.qml</file>
+        <file>qml/ekosquick/FocusCurve.qml</file>
+        <file>qml/ekosquick/FocusPage.qml</file>
         <file>qml/ekosquick/GuidePage.qml</file>
+        <file>qml/ekosquick/InputField.qml</file>
+        <file>qml/ekosquick/LineChart.qml</file>
         <file>qml/ekosquick/LogPage.qml</file>
         <file>qml/ekosquick/Main.qml</file>
         <file>qml/ekosquick/MountPage.qml</file>
         <file>qml/ekosquick/NavButton.qml</file>
+        <file>qml/ekosquick/NightTimeline.qml</file>
         <file>qml/ekosquick/PreviewImage.qml</file>
         <file>qml/ekosquick/ProfileBox.qml</file>
         <file>qml/ekosquick/ProgressLine.qml</file>
         <file>qml/ekosquick/RmsChart.qml</file>
+        <file>qml/ekosquick/SchedulerPage.qml</file>
         <file>qml/ekosquick/SessionPage.qml</file>
         <file>qml/ekosquick/StatusPill.qml</file>
         <file>qml/ekosquick/Theme.qml</file>

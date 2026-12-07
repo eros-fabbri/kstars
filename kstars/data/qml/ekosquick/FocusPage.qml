@@ -1,0 +1,171 @@
+/*
+    SPDX-FileCopyrightText: 2026 Eros Fabbri
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+import QtQuick
+import QtQuick.Layouts
+
+// Focusing: autofocus, single frames and manual moves, with the autofocus curve and the HFR history.
+RowLayout {
+    spacing: Theme.padding
+
+    readonly property var focuser: ekos.focus
+
+    ColumnLayout {
+        spacing: Theme.padding
+        Layout.preferredWidth: 380
+        Layout.fillHeight: true
+
+        Card {
+            title: qsTr("Focus")
+            status: focuser.statusText
+            statusColor: focuser.busy ? Theme.warning : Theme.textMuted
+            available: focuser.available
+            Layout.fillWidth: true
+
+            GridLayout {
+                columns: 2
+                columnSpacing: Theme.padding
+                rowSpacing: Theme.spacing
+                Layout.fillWidth: true
+
+                ValueLabel {
+                    caption: qsTr("HFR")
+                    value: focuser.hfr > 0 ? focuser.hfr.toFixed(2) : ""
+                    large: true
+                    Layout.fillWidth: true
+                }
+                ValueLabel {
+                    caption: qsTr("Position")
+                    value: focuser.position > 0 ? String(focuser.position) : ""
+                    large: true
+                    Layout.fillWidth: true
+                }
+                ValueLabel {
+                    caption: qsTr("Temperature")
+                    value: focuser.hasTemperature ? focuser.temperature.toFixed(1) + " °C" : ""
+                    Layout.fillWidth: true
+                }
+                ValueLabel {
+                    caption: qsTr("Optical train")
+                    value: focuser.train
+                    Layout.fillWidth: true
+                }
+            }
+
+            ActionButton {
+                text: focuser.autofocusRunning ? qsTr("Abort autofocus") : qsTr("Autofocus")
+                kind: focuser.autofocusRunning ? "danger" : "primary"
+                enabled: focuser.autofocusRunning || !focuser.busy
+                onClicked: focuser.autofocusRunning ? focuser.abort() : focuser.autoFocus()
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                spacing: Theme.spacing
+                Layout.fillWidth: true
+
+                ActionButton {
+                    text: qsTr("Capture frame")
+                    enabled: !focuser.busy
+                    onClicked: focuser.capture()
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                ActionButton {
+                    text: qsTr("Stop")
+                    enabled: focuser.busy && !focuser.autofocusRunning
+                    onClicked: focuser.abort()
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+            }
+            Text {
+                visible: text !== ""
+                text: focuser.lastResult
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
+
+        Card {
+            title: qsTr("Move focuser")
+            available: focuser.available
+            Layout.fillWidth: true
+
+            Text {
+                text: qsTr("Steps for each move; leave empty for the step size set in Ekos.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            RowLayout {
+                spacing: Theme.spacing
+                Layout.fillWidth: true
+
+                InputField {
+                    id: stepsField
+                    placeholderText: qsTr("Steps")
+                    validator: IntValidator { bottom: 1; top: 1000000 }
+                    inputMethodHints: Qt.ImhDigitsOnly
+                    Layout.preferredWidth: 110
+                }
+                ActionButton {
+                    text: qsTr("◀ In")
+                    enabled: !focuser.busy
+                    onClicked: focuser.focusIn(parseInt(stepsField.text) || 0)
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+                ActionButton {
+                    text: qsTr("Out ▶")
+                    enabled: !focuser.busy
+                    onClicked: focuser.focusOut(parseInt(stepsField.text) || 0)
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                }
+            }
+        }
+
+        Item { Layout.fillHeight: true }
+    }
+
+    ColumnLayout {
+        spacing: Theme.padding
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+        Card {
+            title: qsTr("Autofocus curve")
+            available: focuser.available
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: 3
+
+            FocusCurve {
+                points: focuser.curve
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
+        }
+
+        Card {
+            title: qsTr("HFR history")
+            available: focuser.available
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.preferredHeight: 2
+
+            LineChart {
+                values: focuser.history
+                decimals: 1
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
+        }
+    }
+}

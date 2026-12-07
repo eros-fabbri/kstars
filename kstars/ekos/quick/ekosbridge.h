@@ -7,6 +7,7 @@
 #pragma once
 
 #include "modulebridges.h"
+#include "profilebridge.h"
 
 #include <QImage>
 #include <QPointer>
@@ -25,7 +26,8 @@ namespace EkosQuick
  * @brief EkosBridge exposes Ekos to the QML user interface as the "ekos" context property.
  *
  * It drives Ekos::Manager without showing its window: profiles, starting and stopping INDI, connecting
- * the devices and the log, plus one bridge for each module (mount, capture, align and guide) and the
+ * the devices and the log, plus one bridge for each module (mount, capture, align, guide, focus and
+ * scheduler), the profile editor and the
  * revision of the latest captured image, which QML shows from "image://ekos/preview/<revision>".
  */
 class EkosBridge : public QObject
@@ -42,6 +44,10 @@ class EkosBridge : public QObject
         Q_PROPERTY(EkosQuick::CaptureBridge *capture READ capture CONSTANT)
         Q_PROPERTY(EkosQuick::AlignBridge *align READ align CONSTANT)
         Q_PROPERTY(EkosQuick::GuideBridge *guide READ guide CONSTANT)
+        Q_PROPERTY(EkosQuick::FocusBridge *focus READ focus CONSTANT)
+        Q_PROPERTY(EkosQuick::SchedulerBridge *scheduler READ scheduler CONSTANT)
+        Q_PROPERTY(EkosQuick::ProfileBridge *profileEditor READ profileEditor CONSTANT)
+        Q_PROPERTY(bool standalone READ standalone CONSTANT)
 
     public:
         /** Same values as Ekos::CommunicationStatus. */
@@ -90,6 +96,20 @@ class EkosBridge : public QObject
         {
             return m_Guide;
         }
+        FocusBridge *focus() const
+        {
+            return m_Focus;
+        }
+        SchedulerBridge *scheduler() const
+        {
+            return m_Scheduler;
+        }
+        ProfileBridge *profileEditor() const
+        {
+            return m_Profiles;
+        }
+        /** True when KStars runs this interface alone, with its sky map window hidden. */
+        bool standalone() const;
 
         /** Starts INDI and the drivers of the current profile. */
         Q_INVOKABLE void start();
@@ -99,6 +119,8 @@ class EkosBridge : public QObject
         Q_INVOKABLE void disconnectDevices();
         /** Opens the classic Ekos window, for the settings this interface does not have yet. */
         Q_INVOKABLE void showClassicEkos();
+        /** Opens the KStars sky map window. */
+        Q_INVOKABLE void showSkyMap();
 
     Q_SIGNALS:
         void profilesChanged();
@@ -115,6 +137,9 @@ class EkosBridge : public QObject
         CaptureBridge *m_Capture {nullptr};
         AlignBridge *m_Align {nullptr};
         GuideBridge *m_Guide {nullptr};
+        FocusBridge *m_Focus {nullptr};
+        SchedulerBridge *m_Scheduler {nullptr};
+        ProfileBridge *m_Profiles {nullptr};
         int m_PreviewRevision {0};
 };
 

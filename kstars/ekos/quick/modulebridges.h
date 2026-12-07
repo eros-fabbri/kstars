@@ -6,9 +6,12 @@
 
 #pragma once
 
+#include <QDateTime>
+#include <QJsonArray>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QVariantList>
 #include <QVariantMap>
 
 namespace Ekos
@@ -17,6 +20,8 @@ class Mount;
 class Capture;
 class Align;
 class Guide;
+class FocusModule;
+class Scheduler;
 }
 
 namespace EkosQuick
@@ -360,6 +365,204 @@ class GuideBridge : public ModuleBridge
         bool m_Busy {false};
         double m_RmsRA {0};
         double m_RmsDE {0};
+};
+
+/**
+ * @brief Exposes the Ekos Focus module: HFR, focuser position, autofocus and manual moves.
+ *
+ * Ekos has one focuser per optical train. The bridge follows the main one, the train of the first
+ * focuser, which is the train the other pages use as well.
+ */
+class FocusBridge : public ModuleBridge
+{
+        Q_OBJECT
+        Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
+        Q_PROPERTY(bool autofocusRunning READ autofocusRunning NOTIFY stateChanged)
+        Q_PROPERTY(QString train READ train NOTIFY stateChanged)
+        Q_PROPERTY(double hfr READ hfr NOTIFY measurementChanged)
+        Q_PROPERTY(int position READ position NOTIFY measurementChanged)
+        Q_PROPERTY(bool hasTemperature READ hasTemperature NOTIFY measurementChanged)
+        Q_PROPERTY(double temperature READ temperature NOTIFY measurementChanged)
+        Q_PROPERTY(QVariantList curve READ curve NOTIFY curveChanged)
+        Q_PROPERTY(QVariantList history READ history NOTIFY measurementChanged)
+        Q_PROPERTY(QString lastResult READ lastResult NOTIFY stateChanged)
+
+    public:
+        explicit FocusBridge(QObject *parent = nullptr);
+
+        bool busy() const
+        {
+            return m_Busy;
+        }
+        bool autofocusRunning() const
+        {
+            return m_AutofocusRunning;
+        }
+        QString train() const
+        {
+            return m_Train;
+        }
+        double hfr() const
+        {
+            return m_HFR;
+        }
+        int position() const
+        {
+            return m_Position;
+        }
+        bool hasTemperature() const
+        {
+            return m_HasTemperature;
+        }
+        double temperature() const
+        {
+            return m_Temperature;
+        }
+        /** Points of the current or last autofocus run, as {position, hfr} maps. */
+        QVariantList curve() const
+        {
+            return m_Curve;
+        }
+        /** Latest HFR values, oldest first. */
+        QVariantList history() const
+        {
+            return m_History;
+        }
+        QString lastResult() const
+        {
+            return m_LastResult;
+        }
+
+        Q_INVOKABLE bool autoFocus();
+        /** Captures one frame and measures its HFR. */
+        Q_INVOKABLE bool capture();
+        /** Moves the focuser inward by steps, or by the default step size when steps is 0 or less. */
+        Q_INVOKABLE bool focusIn(int steps = 0);
+        Q_INVOKABLE bool focusOut(int steps = 0);
+        Q_INVOKABLE void abort();
+
+    Q_SIGNALS:
+        void stateChanged();
+        void measurementChanged();
+        void curveChanged();
+
+    protected:
+        void connectModule(QObject *module) override;
+        void clear() override;
+
+    private:
+        Ekos::FocusModule *focusModule() const;
+        /** True if an event of trainName concerns the train the bridge follows. */
+        bool follows(const QString &trainName);
+        void setState(int state);
+
+        QString m_Train;
+        bool m_Busy {false};
+        bool m_AutofocusRunning {false};
+        double m_HFR {0};
+        int m_Position {0};
+        bool m_HasTemperature {false};
+        double m_Temperature {0};
+        QVariantList m_Curve;
+        QVariantList m_History;
+        QString m_LastResult;
+};
+
+/** Exposes the Ekos Scheduler: the night's jobs, the astronomical night and the scheduler controls. */
+class SchedulerBridge : public ModuleBridge
+{
+        Q_OBJECT
+        Q_PROPERTY(State state READ state NOTIFY stateChanged)
+        Q_PROPERTY(bool running READ running NOTIFY stateChanged)
+        Q_PROPERTY(QString currentTarget READ currentTarget NOTIFY stateChanged)
+        Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
+        Q_PROPERTY(QDateTime dusk READ dusk NOTIFY nightChanged)
+        Q_PROPERTY(QDateTime dawn READ dawn NOTIFY nightChanged)
+        Q_PROPERTY(bool nightInProgress READ nightInProgress NOTIFY nightChanged)
+
+    public:
+        /** Same values as Ekos::SchedulerState. */
+        enum State
+        {
+            Idle,
+            Startup,
+            Running,
+            Paused,
+            Shutdown,
+            Aborted,
+            Loading
+        };
+        Q_ENUM(State)
+
+        explicit SchedulerBridge(QObject *parent = nullptr);
+
+        State state() const
+        {
+            return m_State;
+        }
+        bool running() const
+        {
+            return m_State == Startup || m_State == Running || m_State == Shutdown;
+        }
+        QString currentTarget() const
+        {
+            return m_CurrentTarget;
+        }
+        /**
+         * The jobs in schedule order. Each is a map with name, status (text), state (Ekos::SchedulerJobStatus),
+         * altitude, startup and end (text, as the Scheduler shows them), startTime and endTime (invalid when
+         * the job has no schedule), progress (0-1), frames ("done/total"), repeats, minAltitude, sequence.
+         */
+        QVariantList jobs() const
+        {
+            return m_Jobs;
+        }
+        /**
+         * The next astronomical dusk and dawn. While the night is in progress dawn comes first, and
+         * nightInProgress is true.
+         */
+        QDateTime dusk() const
+        {
+            return m_Dusk;
+        }
+        QDateTime dawn() const
+        {
+            return m_Dawn;
+        }
+        bool nightInProgress() const
+        {
+            return m_Dawn.isValid() && m_Dusk.isValid() && m_Dawn < m_Dusk;
+        }
+
+        Q_INVOKABLE void start();
+        Q_INVOKABLE void stop();
+        /** Pauses after the current job. */
+        Q_INVOKABLE void pause();
+        /** Loads an .esl schedule. */
+        Q_INVOKABLE bool loadSchedule(const QUrl &fileUrl);
+        /** Re-evaluates the jobs, to update their times. */
+        Q_INVOKABLE void evaluate();
+        /** Recomputes dusk and dawn for the current KStars time and location. */
+        Q_INVOKABLE void updateNight();
+
+    Q_SIGNALS:
+        void stateChanged();
+        void jobsChanged();
+        void nightChanged();
+
+    protected:
+        void connectModule(QObject *module) override;
+        void clear() override;
+
+    private:
+        Ekos::Scheduler *scheduler() const;
+        void setState(int state);
+        void setJobs(const QJsonArray &jobs);
+
+        State m_State {Idle};
+        QString m_CurrentTarget;
+        QVariantList m_Jobs;
+        QDateTime m_Dusk, m_Dawn;
 };
 
 }

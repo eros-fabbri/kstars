@@ -8,18 +8,25 @@
 
 #include "ekos/align/align.h"
 #include "ekos/capture/capture.h"
+#include "ekos/focus/focusmodule.h"
 #include "ekos/guide/guide.h"
 #include "ekos/manager.h"
 #include "ekos/mount/mount.h"
+#include "ekos/scheduler/scheduler.h"
+#include "ekosquickwindow.h"
 #include "fitsviewer/fitsview.h"
+#include "kstars.h"
 
 namespace EkosQuick
 {
 
 EkosBridge::EkosBridge(QObject *parent)
     : QObject(parent), m_Mount(new MountBridge(this)), m_Capture(new CaptureBridge(this)),
-      m_Align(new AlignBridge(this)), m_Guide(new GuideBridge(this))
+      m_Align(new AlignBridge(this)), m_Guide(new GuideBridge(this)), m_Focus(new FocusBridge(this)),
+      m_Scheduler(new SchedulerBridge(this)), m_Profiles(new ProfileBridge(this))
 {
+    connect(m_Profiles, &ProfileBridge::profilesEdited, this, &EkosBridge::profilesChanged);
+
     m_Manager = Ekos::Manager::Instance();
     if (m_Manager.isNull())
         return;
@@ -60,6 +67,8 @@ void EkosBridge::attachModules()
     m_Capture->attach(ekos->captureModule());
     m_Align->attach(ekos->alignModule());
     m_Guide->attach(ekos->guideModule());
+    m_Focus->attach(ekos->focusModule());
+    m_Scheduler->attach(ekos->schedulerModule());
 }
 
 QStringList EkosBridge::profiles() const
@@ -149,6 +158,22 @@ void EkosBridge::showClassicEkos()
     ekos->show();
     ekos->raise();
     ekos->activateWindow();
+}
+
+void EkosBridge::showSkyMap()
+{
+    auto kstars = KStars::Instance();
+    if (kstars == nullptr)
+        return;
+
+    kstars->show();
+    kstars->raise();
+    kstars->activateWindow();
+}
+
+bool EkosBridge::standalone() const
+{
+    return Window::standalone();
 }
 
 PreviewImageProvider::PreviewImageProvider(EkosBridge *bridge)

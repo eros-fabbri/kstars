@@ -21,7 +21,8 @@ class EkosBridge;
  * @brief Window is the experimental QML user interface of Ekos.
  *
  * It runs next to the classic Ekos window and drives the same Ekos::Manager. It is opened from the
- * Tools menu or with the --ekos-quick command line option, and lives until KStars closes.
+ * Tools menu or with the --ekos-quick command line option, and lives until KStars closes. With
+ * --ekos-only, it is the only window KStars shows.
  */
 class Window : public QObject
 {
@@ -33,6 +34,19 @@ class Window : public QObject
         /** Deletes the window, if it was created. */
         static void release();
 
+        /**
+         * Runs KStars with this interface only: the sky map window stays hidden until it is asked for,
+         * and closing this window quits KStars. Set before KStars creates its main window.
+         */
+        static void setStandalone(bool standalone);
+        static bool standalone()
+        {
+            return s_Standalone;
+        }
+
+    protected:
+        bool eventFilter(QObject *watched, QEvent *event) override;
+
     private:
         explicit Window(QObject *parent);
         ~Window() override;
@@ -40,6 +54,7 @@ class Window : public QObject
         void raise();
 
         static Window *s_Instance;
+        static bool s_Standalone;
 
         QQmlApplicationEngine *m_Engine {nullptr};
         EkosBridge *m_Bridge {nullptr};
