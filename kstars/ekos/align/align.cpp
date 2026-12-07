@@ -69,6 +69,7 @@
 //Qt Includes
 #include <QToolTip>
 #include <QFileDialog>
+#include <QPointer>
 
 // Qt version calming
 #include <qtendl.h>
@@ -126,7 +127,15 @@ Align::Align(const QSharedPointer<ProfileInfo> &activeProfile) : m_ActiveProfile
     // rotatorB->setIcon(QIcon::fromTheme("kstars_solarsystem"));
     rotatorB->setAttribute(Qt::WA_LayoutUsesWidgetRect);
 
-    m_AlignView.reset(new AlignView(alignWidget, FITS_ALIGN));
+    // alignWidget owns the view as its Qt child, and Qt deletes it together with Align. The view is also
+    // shared (with the Polar Alignment Assistant, among others): a holder releasing the last reference
+    // after Qt has deleted the view would delete it a second time. Delete it only while it still exists.
+    auto alignView = new AlignView(alignWidget, FITS_ALIGN);
+    QPointer<AlignView> alignViewGuard(alignView);
+    m_AlignView.reset(alignView, [alignViewGuard](AlignView *)
+    {
+        delete alignViewGuard.data();
+    });
     m_AlignView->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     m_AlignView->setBaseSize(alignWidget->size());
     m_AlignView->createFloatingToolBar();
