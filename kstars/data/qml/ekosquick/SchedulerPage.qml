@@ -16,6 +16,8 @@ ColumnLayout {
     spacing: Theme.padding
 
     readonly property var scheduler: ekos.scheduler
+    property string fileMessage
+    property bool fileMessageIsError: false
 
     // While the night is in progress the next dusk is tomorrow's: the current night started a day earlier.
     readonly property date nightStart: scheduler.nightInProgress
@@ -95,6 +97,11 @@ ColumnLayout {
         }
     }
 
+    RowLayout {
+        spacing: Theme.padding
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
     Card {
         title: qsTr("Jobs")
         status: scheduler.jobs.length > 0 ? qsTr("%n job(s)", "", scheduler.jobs.length) : ""
@@ -111,11 +118,12 @@ ColumnLayout {
             Repeater {
                 model: [
                     { text: qsTr("Target"), width: -1 },
-                    { text: qsTr("Status"), width: 110 },
-                    { text: qsTr("Altitude"), width: 80 },
-                    { text: qsTr("Start"), width: 120 },
-                    { text: qsTr("End"), width: 120 },
-                    { text: qsTr("Frames"), width: 150 }
+                    { text: qsTr("Status"), width: 90 },
+                    { text: qsTr("Alt."), width: 50 },
+                    { text: qsTr("Start"), width: 64 },
+                    { text: qsTr("End"), width: 64 },
+                    { text: qsTr("Frames"), width: 100 },
+                    { text: "", width: 112 }
                 ]
                 delegate: Text {
                     required property var modelData
@@ -141,10 +149,12 @@ ColumnLayout {
             delegate: Rectangle {
                 id: jobRow
                 required property var modelData
+                required property int index
                 width: jobList.width
                 height: 52
                 radius: Theme.radius - 4
                 color: Theme.surfaceRaised
+                border.color: jobEditor.editIndex === index ? Theme.accent : "transparent"
 
                 RowLayout {
                     anchors.fill: parent
@@ -178,14 +188,15 @@ ColumnLayout {
                         text: jobRow.modelData.status
                         color: page.statusColor(jobRow.modelData.state)
                         font.pixelSize: Theme.fontNormal
-                        Layout.preferredWidth: 110
+                        elide: Text.ElideRight
+                        Layout.preferredWidth: 90
                     }
                     Text {
                         text: jobRow.modelData.altitude.toFixed(0) + "°"
                         color: jobRow.modelData.altitude < jobRow.modelData.minAltitude ? Theme.warning : Theme.text
                         font.family: Theme.monoFont
                         font.pixelSize: Theme.fontNormal
-                        Layout.preferredWidth: 80
+                        Layout.preferredWidth: 50
                     }
                     Text {
                         text: jobRow.modelData.startup || "—"
@@ -193,7 +204,7 @@ ColumnLayout {
                         font.family: Theme.monoFont
                         font.pixelSize: Theme.fontNormal
                         elide: Text.ElideRight
-                        Layout.preferredWidth: 120
+                        Layout.preferredWidth: 64
                     }
                     Text {
                         text: jobRow.modelData.end || "—"
@@ -201,13 +212,13 @@ ColumnLayout {
                         font.family: Theme.monoFont
                         font.pixelSize: Theme.fontNormal
                         elide: Text.ElideRight
-                        Layout.preferredWidth: 120
+                        Layout.preferredWidth: 64
                     }
                     ColumnLayout {
                         spacing: 4
                         // The progress line fills this column, which must not take the row's free space.
                         Layout.fillWidth: false
-                        Layout.preferredWidth: 150
+                        Layout.preferredWidth: 100
 
                         Text {
                             text: jobRow.modelData.frames
@@ -221,18 +232,96 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
                     }
+                    RowLayout {
+                        spacing: 6
+                        Layout.preferredWidth: 112
+
+                        ActionButton {
+                            text: qsTr("Edit")
+                            enabled: !scheduler.running
+                            onClicked: jobEditor.load(jobRow.index)
+                        }
+                        ActionButton {
+                            text: "✕"
+                            kind: "danger"
+                            enabled: !scheduler.running
+                            onClicked: {
+                                if (jobEditor.editIndex === jobRow.index)
+                                    jobEditor.load(-1)
+                                page.fileMessage = scheduler.removeJob(jobRow.index)
+                                page.fileMessageIsError = page.fileMessage !== ""
+                            }
+                        }
+                    }
                 }
             }
         }
 
         Text {
             visible: scheduler.jobs.length === 0
-            text: qsTr("No jobs. Load a schedule (.esl), or add jobs in Classic Ekos.")
+            text: qsTr("No jobs. Add one with the form, or load a schedule (.esl).")
             color: Theme.textMuted
             font.pixelSize: Theme.fontNormal
             horizontalAlignment: Text.AlignHCenter
             Layout.fillWidth: true
             Layout.fillHeight: true
+        }
+
+        RowLayout {
+            spacing: Theme.spacing
+            Layout.fillWidth: true
+
+            Text {
+                text: page.fileMessage
+                color: page.fileMessageIsError ? Theme.danger : Theme.success
+                font.pixelSize: Theme.fontSmall
+                elide: Text.ElideRight
+                Layout.fillWidth: true
+            }
+            ActionButton {
+                text: qsTr("Save schedule…")
+                enabled: scheduler.jobs.length > 0
+                onClicked: saveDialog.open()
+            }
+        }
+    }
+
+    ScrollView {
+        id: sideColumn
+        clip: true
+        contentWidth: availableWidth
+        Layout.preferredWidth: 360
+        // Scrolls instead of making the page taller than the window.
+        Layout.preferredHeight: 0
+        Layout.fillHeight: true
+
+        ColumnLayout {
+            width: sideColumn.availableWidth
+            spacing: Theme.padding
+
+            TargetEditor {
+                id: jobEditor
+                scheduler: page.scheduler
+                Layout.fillWidth: true
+            }
+            NightOptions {
+                scheduler: page.scheduler
+                Layout.fillWidth: true
+            }
+        }
+    }
+    }
+
+    FileDialog {
+        id: saveDialog
+        title: qsTr("Save schedule")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "esl"
+        nameFilters: [qsTr("Ekos schedule (*.esl)")]
+        onAccepted: {
+            const error = scheduler.saveSchedule(selectedFile)
+            page.fileMessageIsError = error !== ""
+            page.fileMessage = error !== "" ? error : qsTr("Saved %1").arg(selectedFile.toString().split("/").pop())
         }
     }
 

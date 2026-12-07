@@ -30,6 +30,7 @@ class ProfileBridge : public QObject
         Q_OBJECT
         Q_PROPERTY(QVariantList driverCatalog READ driverCatalog CONSTANT)
         Q_PROPERTY(QVariantList opticalTrains READ opticalTrains NOTIFY opticalTrainsChanged)
+        Q_PROPERTY(QVariantMap trainOptions READ trainOptions NOTIFY opticalTrainsChanged)
 
     public:
         /** Same values as ProfileInfo guidertype. */
@@ -71,6 +72,22 @@ class ProfileBridge : public QObject
 
         /** Deletes a profile. The Simulators profile and the profile Ekos runs cannot be deleted. */
         Q_INVOKABLE QString deleteProfile(const QString &name);
+
+        /**
+         * What each field of an optical train can be set to: a map from field (mount, camera, scope,
+         * focuser, filterwheel, guider, rotator, dustcap, lightbox) to the list of choices, "--" for none.
+         */
+        QVariantMap trainOptions() const;
+
+        /**
+         * Changes one field of an optical train: a choice from trainOptions(), or a number for reducer.
+         * These and the functions below return an empty string on success, or why they failed.
+         */
+        Q_INVOKABLE QString setTrainValue(const QString &train, const QString &field, const QVariant &value);
+        /** Adds an optical train with nothing assigned yet. */
+        Q_INVOKABLE QString addTrain(const QString &name);
+        Q_INVOKABLE QString renameTrain(const QString &train, const QString &newName);
+        Q_INVOKABLE QString removeTrain(const QString &train);
 
         /** Opens the classic optical train editor on the given train. */
         Q_INVOKABLE void editOpticalTrain(const QString &name);

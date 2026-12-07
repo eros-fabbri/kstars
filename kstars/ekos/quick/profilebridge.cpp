@@ -13,6 +13,7 @@
 #include "indi/indicommon.h"
 
 #include <QCollator>
+#include <QComboBox>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QMap>
@@ -234,6 +235,138 @@ QString ProfileBridge::deleteProfile(const QString &name)
 
     ekos->deleteNamedProfile(name);
     Q_EMIT profilesEdited();
+    return QString();
+}
+
+namespace
+{
+// The fields of an optical train that name a device or a scope.
+const QStringList TrainDeviceFields =
+{
+    QStringLiteral("mount"), QStringLiteral("camera"), QStringLiteral("scope"), QStringLiteral("focuser"),
+    QStringLiteral("filterwheel"), QStringLiteral("guider"), QStringLiteral("rotator"), QStringLiteral("dustcap"),
+    QStringLiteral("lightbox")
+};
+}
+
+QVariantMap ProfileBridge::trainOptions() const
+{
+    QVariantMap options;
+    if (!ekosRunning())
+        return options;
+
+    // The classic editor keeps its choices, refreshed with the devices, in its combo boxes.
+    auto manager = Ekos::OpticalTrainManager::Instance();
+    const QMap<QString, QComboBox *> boxes =
+    {
+        {QStringLiteral("mount"), manager->mountComboBox},
+        {QStringLiteral("camera"), manager->cameraComboBox},
+        {QStringLiteral("scope"), manager->scopeComboBox},
+        {QStringLiteral("focuser"), manager->focusComboBox},
+        {QStringLiteral("filterwheel"), manager->filterComboBox},
+        {QStringLiteral("guider"), manager->guiderComboBox},
+        {QStringLiteral("rotator"), manager->rotatorComboBox},
+        {QStringLiteral("dustcap"), manager->dustCapComboBox},
+        {QStringLiteral("lightbox"), manager->lightBoxComboBox},
+    };
+    for (auto it = boxes.constBegin(); it != boxes.constEnd(); ++it)
+    {
+        QStringList items;
+        for (int i = 0; i < it.value()->count(); ++i)
+            items.append(it.value()->itemText(i));
+        options.insert(it.key(), items);
+    }
+    return options;
+}
+
+QString ProfileBridge::setTrainValue(const QString &train, const QString &field, const QVariant &value)
+{
+    if (!ekosRunning())
+        return tr("Start Ekos to edit optical trains.");
+
+    auto manager = Ekos::OpticalTrainManager::Instance();
+    if (!manager->getTrainNames().contains(train))
+        return tr("There is no optical train named %1.").arg(train);
+
+    if (field == QLatin1String("reducer"))
+    {
+        bool ok = false;
+        const double reducer = value.toDouble(&ok);
+        if (!ok || reducer <= 0 || reducer > 5)
+            return tr("The reducer or barlow factor must be between 0 and 5.");
+        manager->setOpticalTrainValue(train, field, reducer);
+    }
+    else if (TrainDeviceFields.contains(field))
+    {
+        const QString choice = value.toString();
+        if (!trainOptions().value(field).toStringList().contains(choice))
+            return tr("%1 is not available for this optical train.").arg(choice);
+        manager->setOpticalTrainValue(train, field, choice);
+    }
+    else
+        return tr("Unknown optical train field: %1.").arg(field);
+
+    return QString();
+}
+
+QString ProfileBridge::addTrain(const QString &name)
+{
+    if (!ekosRunning())
+        return tr("Start Ekos to edit optical trains.");
+
+    const QString trainName = name.trimmed();
+    if (trainName.isEmpty())
+        return tr("The optical train needs a name.");
+
+    auto manager = Ekos::OpticalTrainManager::Instance();
+    if (manager->getTrainNames().contains(trainName))
+        return tr("An optical train named %1 already exists.").arg(trainName);
+
+    QJsonObject train
+    {
+        {QStringLiteral("name"), trainName},
+        {QStringLiteral("reducer"), 1.0},
+    };
+    for (const auto &field : TrainDeviceFields)
+        train.insert(field, QStringLiteral("--"));
+    manager->addOpticalTrain(train);
+    Q_EMIT opticalTrainsChanged();
+    return QString();
+}
+
+QString ProfileBridge::renameTrain(const QString &train, const QString &newName)
+{
+    if (!ekosRunning())
+        return tr("Start Ekos to edit optical trains.");
+
+    const QString trainName = newName.trimmed();
+    auto manager = Ekos::OpticalTrainManager::Instance();
+    if (trainName.isEmpty())
+        return tr("The optical train needs a name.");
+    if (trainName == train)
+        return QString();
+    if (manager->getTrainNames().contains(trainName))
+        return tr("An optical train named %1 already exists.").arg(trainName);
+    if (!manager->setOpticalTrainValue(train, QStringLiteral("name"), trainName))
+        return tr("There is no optical train named %1.").arg(train);
+
+    manager->refreshTrains();
+    Q_EMIT opticalTrainsChanged();
+    return QString();
+}
+
+QString ProfileBridge::removeTrain(const QString &train)
+{
+    if (!ekosRunning())
+        return tr("Start Ekos to edit optical trains.");
+
+    auto manager = Ekos::OpticalTrainManager::Instance();
+    if (manager->getTrainNames().size() <= 1)
+        return tr("A profile needs at least one optical train.");
+    if (!manager->removeOpticalTrain(train))
+        return tr("There is no optical train named %1.").arg(train);
+
+    Q_EMIT opticalTrainsChanged();
     return QString();
 }
 

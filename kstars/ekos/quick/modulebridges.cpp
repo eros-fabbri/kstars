@@ -7,7 +7,9 @@
 #include "modulebridges.h"
 
 #include "ekos/align/align.h"
+#include "ekos/capture/camera.h"
 #include "ekos/capture/capture.h"
+#include "ekos/capture/sequencejob.h"
 #include "ekos/focus/focus.h"
 #include "ekos/focus/focusmodule.h"
 #include "ekos/guide/guide.h"
@@ -17,9 +19,16 @@
 #include "ekos/scheduler/schedulermodulestate.h"
 #include "ekos/scheduler/schedulerprocess.h"
 #include "indi/indimount.h"
+#include "kstarsdata.h"
+#include "Options.h"
+#include "skyobjects/skyobject.h"
 #include "skypoint.h"
 
+#include <QComboBox>
+#include <QDoubleSpinBox>
+#include <QFileInfo>
 #include <QJsonObject>
+#include <QSpinBox>
 #include <QTime>
 #include <QUrl>
 
@@ -202,10 +211,14 @@ void CaptureBridge::connectModule(QObject *module)
     {
         setState(state);
         refreshProgress();
+        // Job states and frame counts change with the capture state.
+        Q_EMIT sequenceChanged();
     });
+    connect(captureModule, &Ekos::Capture::sequenceChanged, this, &CaptureBridge::sequenceChanged);
 
     m_ProgressTimer.start();
     refreshProgress();
+    Q_EMIT sequenceChanged();
 }
 
 void CaptureBridge::clear()
@@ -221,6 +234,7 @@ void CaptureBridge::clear()
     Q_EMIT stateChanged();
     Q_EMIT progressChanged();
     Q_EMIT targetNameChanged();
+    Q_EMIT sequenceChanged();
 }
 
 void CaptureBridge::setState(int state)
@@ -304,6 +318,221 @@ bool CaptureBridge::loadSequence(const QUrl &fileUrl)
 {
     auto captureModule = capture();
     return captureModule && fileUrl.isLocalFile() && captureModule->loadSequenceQueue(fileUrl.toLocalFile());
+}
+
+
+Ekos::Camera *CaptureBridge::mainCamera() const
+{
+    auto captureModule = capture();
+    // Capture::mainCamera() makes a throwaway camera when there is none: check first.
+    if (captureModule == nullptr || captureModule->cameras().isEmpty())
+        return nullptr;
+    return captureModule->cameras().constFirst().data();
+}
+
+QVariantList CaptureBridge::sequence() const
+{
+    QVariantList jobs;
+    auto camera = mainCamera();
+    if (camera == nullptr)
+        return jobs;
+
+    for (int i = 0; i < camera->state()->allJobs().count(); ++i)
+        jobs.append(jobSettings(i));
+    return jobs;
+}
+
+QVariantMap CaptureBridge::jobSettings(int index) const
+{
+    auto camera = mainCamera();
+    if (camera == nullptr || index < 0 || index >= camera->state()->allJobs().count())
+        return QVariantMap();
+
+    const auto job = camera->state()->allJobs().at(index);
+    const int isoIndex = job->getCoreProperty(Ekos::SequenceJob::SJ_ISOIndex).toInt();
+    const QPoint binning = job->getCoreProperty(Ekos::SequenceJob::SJ_Binning).toPoint();
+    const QVariant gain = job->getCoreProperty(Ekos::SequenceJob::SJ_Gain);
+
+    return
+    {
+        // The type list is indexed by CCDFrameType.
+        {QStringLiteral("type"), camera->captureTypeS->itemText(job->getFrameType())},
+        {QStringLiteral("filter"), job->getCoreProperty(Ekos::SequenceJob::SJ_Filter).toString()},
+        {QStringLiteral("exposure"), job->getCoreProperty(Ekos::SequenceJob::SJ_Exposure).toDouble()},
+        {QStringLiteral("count"), job->getCoreProperty(Ekos::SequenceJob::SJ_Count).toInt()},
+        {QStringLiteral("completed"), job->getCompleted()},
+        {QStringLiteral("delay"), job->getCoreProperty(Ekos::SequenceJob::SJ_Delay).toInt() / 1000},
+        {QStringLiteral("iso"), isoIndex >= 0 && isoIndex < camera->captureISOS->count()
+                                ? camera->captureISOS->itemText(isoIndex) : QString()},
+        {QStringLiteral("gain"), gain.isValid() ? gain.toDouble() : -1.0},
+        {QStringLiteral("binning"), qMax(1, binning.x())},
+        {QStringLiteral("status"), job->getStatusString()},
+        // Ekos::JOBStatus: idle, busy, error, aborted, done.
+        {QStringLiteral("state"), static_cast<int>(job->getStatus())},
+    };
+}
+
+QVariantMap CaptureBridge::jobOptions() const
+{
+    auto camera = mainCamera();
+    if (camera == nullptr)
+        return QVariantMap();
+
+    const auto items = [](const QComboBox * box)
+    {
+        QStringList list;
+        for (int i = 0; i < box->count(); ++i)
+            list.append(box->itemText(i));
+        return list;
+    };
+
+    return
+    {
+        {QStringLiteral("types"), items(camera->captureTypeS)},
+        {QStringLiteral("filters"), items(camera->FilterPosCombo)},
+        {QStringLiteral("isos"), camera->captureISOS->isEnabled() ? items(camera->captureISOS) : QStringList()},
+        {QStringLiteral("hasGain"), camera->captureGainN->isEnabled()},
+        {QStringLiteral("gainMin"), camera->captureGainN->minimum()},
+        {QStringLiteral("gainMax"), camera->captureGainN->maximum()},
+        {QStringLiteral("binMax"), camera->captureBinHN->maximum()},
+        {QStringLiteral("exposureMin"), camera->captureExposureN->minimum()},
+        {QStringLiteral("exposureMax"), camera->captureExposureN->maximum()},
+    };
+}
+
+QString CaptureBridge::editBlocker() const
+{
+    if (mainCamera() == nullptr)
+        return tr("Connect a camera first.");
+    if (m_Running || m_Paused)
+        return tr("Stop the sequence before changing it.");
+    return QString();
+}
+
+QString CaptureBridge::applySettings(Ekos::Camera *camera, const QVariantMap &settings) const
+{
+    const QString type = settings.value(QStringLiteral("type")).toString();
+    if (camera->captureTypeS->findText(type) < 0)
+        return tr("Unknown frame type: %1.").arg(type);
+
+    const double exposure = settings.value(QStringLiteral("exposure")).toDouble();
+    if (exposure < camera->captureExposureN->minimum() || exposure > camera->captureExposureN->maximum())
+        return tr("The exposure must be between %1 and %2 seconds.")
+               .arg(camera->captureExposureN->minimum()).arg(camera->captureExposureN->maximum());
+
+    const int count = settings.value(QStringLiteral("count")).toInt();
+    if (count < 1)
+        return tr("Take at least one frame.");
+
+    QVariantMap widgets
+    {
+        {QStringLiteral("captureTypeS"), type},
+        {QStringLiteral("captureExposureN"), exposure},
+        {QStringLiteral("captureCountN"), count},
+        {QStringLiteral("captureDelayN"), settings.value(QStringLiteral("delay"), 0).toInt()},
+        {QStringLiteral("captureBinHN"), settings.value(QStringLiteral("binning"), 1).toInt()},
+        {QStringLiteral("captureBinVN"), settings.value(QStringLiteral("binning"), 1).toInt()},
+    };
+
+    const QString filter = settings.value(QStringLiteral("filter")).toString();
+    if (!filter.isEmpty() && camera->FilterPosCombo->count() > 0)
+    {
+        if (camera->FilterPosCombo->findText(filter) < 0)
+            return tr("Unknown filter: %1.").arg(filter);
+        widgets.insert(QStringLiteral("FilterPosCombo"), filter);
+    }
+
+    const QString iso = settings.value(QStringLiteral("iso")).toString();
+    if (!iso.isEmpty() && camera->captureISOS->isEnabled())
+        widgets.insert(QStringLiteral("captureISOS"), iso);
+
+    const double gain = settings.value(QStringLiteral("gain"), -1).toDouble();
+    if (gain >= 0 && camera->captureGainN->isEnabled())
+        widgets.insert(QStringLiteral("captureGainN"), gain);
+
+    // The same path EkosLive takes: fill the job editor, then let the camera make the job.
+    camera->setAllSettings(widgets);
+    return QString();
+}
+
+QString CaptureBridge::addJob(const QVariantMap &settings)
+{
+    const QString blocker = editBlocker();
+    if (!blocker.isEmpty())
+        return blocker;
+
+    auto camera = mainCamera();
+    const QString error = applySettings(camera, settings);
+    if (!error.isEmpty())
+        return error;
+
+    if (camera->createJob().isNull())
+        return tr("Ekos did not accept the job: see the log.");
+    Q_EMIT sequenceChanged();
+    return QString();
+}
+
+QString CaptureBridge::updateJob(int index, const QVariantMap &settings)
+{
+    const QString blocker = editBlocker();
+    if (!blocker.isEmpty())
+        return blocker;
+
+    auto camera = mainCamera();
+    // modifyJob() leaves an edit in progress (for example from Classic Ekos) and refuses once: try again.
+    if (!camera->modifyJob(index) && !camera->modifyJob(index))
+        return tr("This job cannot be changed now.");
+
+    const QString error = applySettings(camera, settings);
+    if (!error.isEmpty())
+    {
+        camera->modifyJob(index);   // Leaves the edit, unchanged.
+        return error;
+    }
+
+    // Private in Camera, but invokable: it stores the editor into the job, as the Apply button does.
+    QMetaObject::invokeMethod(camera, "editJobFinished");
+    Q_EMIT sequenceChanged();
+    return QString();
+}
+
+QString CaptureBridge::removeJob(int index)
+{
+    const QString blocker = editBlocker();
+    if (!blocker.isEmpty())
+        return blocker;
+
+    // removeJob() also refuses once when another edit is in progress.
+    auto camera = mainCamera();
+    if (!camera->removeJob(index) && !camera->removeJob(index))
+        return tr("This job cannot be removed now.");
+    Q_EMIT sequenceChanged();
+    return QString();
+}
+
+QString CaptureBridge::clearSequence()
+{
+    const QString blocker = editBlocker();
+    if (!blocker.isEmpty())
+        return blocker;
+
+    capture()->clearSequenceQueue();
+    Q_EMIT sequenceChanged();
+    return QString();
+}
+
+QString CaptureBridge::saveSequence(const QUrl &fileUrl)
+{
+    auto captureModule = capture();
+    if (captureModule == nullptr || mainCamera() == nullptr)
+        return tr("Connect a camera first.");
+    if (!fileUrl.isLocalFile())
+        return tr("Choose a file on this computer.");
+
+    QString path = fileUrl.toLocalFile();
+    if (QFileInfo(path).suffix().isEmpty())
+        path += QStringLiteral(".esq");
+    return captureModule->saveSequenceQueue(path) ? QString() : tr("Could not save %1.").arg(path);
 }
 
 // Align
@@ -507,6 +736,12 @@ Ekos::FocusModule *FocusBridge::focusModule() const
 
 bool FocusBridge::follows(const QString &trainName)
 {
+    // A train the bridge has not seen yet means a focuser was added.
+    if (!trainName.isEmpty() && !m_KnownTrains.contains(trainName))
+    {
+        m_KnownTrains.insert(trainName);
+        Q_EMIT trainsChanged();
+    }
     // Until the bridge knows the main train, it follows the first train it hears about.
     if (m_Train.isEmpty() && !trainName.isEmpty())
     {
@@ -514,6 +749,42 @@ bool FocusBridge::follows(const QString &trainName)
         Q_EMIT stateChanged();
     }
     return trainName.isEmpty() || trainName == m_Train;
+}
+
+QStringList FocusBridge::trains() const
+{
+    QStringList list;
+    auto focus = focusModule();
+    if (focus == nullptr)
+        return list;
+
+    for (int i = 0; i < focus->focuserCount(); ++i)
+    {
+        const QString name = focus->focuser(i)->opticalTrain();
+        if (!name.isEmpty() && !list.contains(name))
+            list.append(name);
+    }
+    return list;
+}
+
+void FocusBridge::setTrain(const QString &train)
+{
+    if (train == m_Train || !trains().contains(train))
+        return;
+
+    m_Train = train;
+    m_HFR = 0;
+    m_Position = 0;
+    m_HasTemperature = false;
+    m_Curve.clear();
+    m_History.clear();
+    m_LastResult.clear();
+    m_AutofocusRunning = false;
+    if (auto focus = focusModule())
+        setState(focus->status(m_Train));
+    Q_EMIT measurementChanged();
+    Q_EMIT curveChanged();
+    Q_EMIT stateChanged();
 }
 
 void FocusBridge::connectModule(QObject *module)
@@ -596,12 +867,16 @@ void FocusBridge::connectModule(QObject *module)
 
     if (!m_Train.isEmpty())
         setState(focus->status(m_Train));
+    const QStringList known = trains();
+    m_KnownTrains = QSet<QString>(known.begin(), known.end());
     Q_EMIT stateChanged();
+    Q_EMIT trainsChanged();
 }
 
 void FocusBridge::clear()
 {
     m_Train.clear();
+    m_KnownTrains.clear();
     m_Busy = m_AutofocusRunning = false;
     m_HFR = 0;
     m_Position = 0;
@@ -613,6 +888,7 @@ void FocusBridge::clear()
     Q_EMIT stateChanged();
     Q_EMIT measurementChanged();
     Q_EMIT curveChanged();
+    Q_EMIT trainsChanged();
 }
 
 void FocusBridge::setState(int state)
@@ -802,6 +1078,236 @@ void SchedulerBridge::evaluate()
     if (auto scheduler = this->scheduler())
         scheduler->process()->startJobEvaluation();
     updateNight();
+}
+
+QVariantMap SchedulerBridge::jobSettings(int index) const
+{
+    QVariantMap settings
+    {
+        {QStringLiteral("name"), QString()},
+        {QStringLiteral("ra"), QString()},
+        {QStringLiteral("dec"), QString()},
+        {QStringLiteral("sequence"), QString()},
+        {QStringLiteral("minAltitude"), 30.0},
+        {QStringLiteral("moonSeparation"), 0.0},
+        {QStringLiteral("twilight"), true},
+        {QStringLiteral("track"), true},
+        {QStringLiteral("focus"), true},
+        {QStringLiteral("align"), true},
+        {QStringLiteral("guide"), true},
+        {QStringLiteral("completion"), QStringLiteral("once")},
+        {QStringLiteral("repeats"), 1},
+    };
+
+    auto scheduler = this->scheduler();
+    if (scheduler == nullptr || index < 0 || index >= scheduler->moduleState()->jobs().count())
+        return settings;
+
+    const Ekos::SchedulerJob *job = scheduler->moduleState()->jobs().at(index);
+    const auto steps = job->getStepPipeline();
+    settings[QStringLiteral("name")] = job->getName();
+    settings[QStringLiteral("ra")] = job->getTargetCoords().ra0().toHMSString();
+    settings[QStringLiteral("dec")] = job->getTargetCoords().dec0().toDMSString();
+    settings[QStringLiteral("sequence")] = job->getSequenceFile().toLocalFile();
+    settings[QStringLiteral("minAltitude")] = qMax(0.0, job->getMinAltitude());
+    settings[QStringLiteral("moonSeparation")] = qMax(0.0, job->getMinMoonSeparation());
+    settings[QStringLiteral("twilight")] = job->getEnforceTwilight();
+    settings[QStringLiteral("track")] = bool(steps & Ekos::SchedulerJob::USE_TRACK);
+    settings[QStringLiteral("focus")] = bool(steps & Ekos::SchedulerJob::USE_FOCUS);
+    settings[QStringLiteral("align")] = bool(steps & Ekos::SchedulerJob::USE_ALIGN);
+    settings[QStringLiteral("guide")] = bool(steps & Ekos::SchedulerJob::USE_GUIDE);
+    switch (job->getCompletionCondition())
+    {
+        case Ekos::FINISH_REPEAT:
+            settings[QStringLiteral("completion")] = QStringLiteral("repeat");
+            break;
+        case Ekos::FINISH_LOOP:
+            settings[QStringLiteral("completion")] = QStringLiteral("loop");
+            break;
+        default:
+            settings[QStringLiteral("completion")] = QStringLiteral("once");
+            break;
+    }
+    settings[QStringLiteral("repeats")] = qMax<int>(1, job->getRepeatsRequired());
+    return settings;
+}
+
+QString SchedulerBridge::saveJob(int index, const QVariantMap &settings)
+{
+    auto scheduler = this->scheduler();
+    if (scheduler == nullptr)
+        return tr("Start Ekos to edit the schedule.");
+    if (running() || m_State == Paused)
+        return tr("Stop the scheduler before changing its jobs.");
+
+    const int jobCount = scheduler->moduleState()->jobs().count();
+    if (index >= jobCount)
+        return tr("This job does not exist any more.");
+
+    const QString name = settings.value(QStringLiteral("name")).toString().trimmed();
+    if (name.isEmpty())
+        return tr("The job needs a target.");
+
+    const QString sequence = settings.value(QStringLiteral("sequence")).toString();
+    if (sequence.isEmpty() || !QFileInfo::exists(sequence))
+        return tr("Choose a capture sequence (.esq) for the job.");
+
+    // The target's J2000 coordinates: from the catalogs, or those of the job being edited.
+    dms ra, dec;
+    if (SkyObject *object = KStarsData::Instance()->objectNamed(name))
+    {
+        ra = object->ra0();
+        dec = object->dec0();
+    }
+    else if (index >= 0)
+    {
+        const Ekos::SchedulerJob *job = scheduler->moduleState()->jobs().at(index);
+        ra = job->getTargetCoords().ra0();
+        dec = job->getTargetCoords().dec0();
+    }
+    else
+        return tr("%1 is not in the KStars catalogs. Try a catalog name such as M 42 or NGC 2244.").arg(name);
+
+    // Fill the Scheduler's job editor as a user would, then let it make the job.
+    scheduler->nameEdit->setText(name);
+    scheduler->epochCB->setCurrentText(QStringLiteral("J2000"));
+    scheduler->raBox->show(ra);
+    scheduler->decBox->show(dec);
+    scheduler->setSequence(sequence);
+
+    const double minAltitude = settings.value(QStringLiteral("minAltitude")).toDouble();
+    scheduler->schedulerAltitude->setChecked(minAltitude > 0);
+    if (minAltitude > 0)
+        scheduler->schedulerAltitudeValue->setValue(minAltitude);
+    const double moonSeparation = settings.value(QStringLiteral("moonSeparation")).toDouble();
+    scheduler->schedulerMoonSeparation->setChecked(moonSeparation > 0);
+    if (moonSeparation > 0)
+        scheduler->schedulerMoonSeparationValue->setValue(moonSeparation);
+    scheduler->schedulerTwilight->setChecked(settings.value(QStringLiteral("twilight")).toBool());
+
+    scheduler->schedulerTrackStep->setChecked(settings.value(QStringLiteral("track")).toBool());
+    scheduler->schedulerFocusStep->setChecked(settings.value(QStringLiteral("focus")).toBool());
+    scheduler->schedulerAlignStep->setChecked(settings.value(QStringLiteral("align")).toBool());
+    scheduler->schedulerGuideStep->setChecked(settings.value(QStringLiteral("guide")).toBool());
+
+    scheduler->asapConditionR->setChecked(true);
+    const QString completion = settings.value(QStringLiteral("completion")).toString();
+    if (completion == QLatin1String("repeat"))
+    {
+        scheduler->schedulerRepeatSequences->setChecked(true);
+        scheduler->schedulerRepeatSequencesLimit->setValue(qMax(1, settings.value(QStringLiteral("repeats")).toInt()));
+    }
+    else if (completion == QLatin1String("loop"))
+        scheduler->schedulerUntilTerminated->setChecked(true);
+    else
+        scheduler->schedulerCompleteSequences->setChecked(true);
+
+    const int before = scheduler->moduleState()->jobs().count();
+    if (index >= 0)
+    {
+        // Replace the job: remove it, then add the new one where it was. addJob() inserts after the
+        // current position.
+        scheduler->removeOneJob(index);
+        if (scheduler->moduleState()->jobs().count() != before - 1)
+            return tr("This job cannot be changed now.");
+        scheduler->moduleState()->setCurrentPosition(index - 1);
+    }
+    else
+        scheduler->moduleState()->setCurrentPosition(before - 1);
+
+    scheduler->addJob();
+
+    const int expected = index >= 0 ? before : before + 1;
+    if (scheduler->moduleState()->jobs().count() != expected)
+        return tr("The Scheduler did not accept the job: see the log.");
+
+    setJobs(scheduler->moduleState()->getJSONJobs());
+    return QString();
+}
+
+QString SchedulerBridge::removeJob(int index)
+{
+    auto scheduler = this->scheduler();
+    if (scheduler == nullptr)
+        return tr("Start Ekos to edit the schedule.");
+    if (running() || m_State == Paused)
+        return tr("Stop the scheduler before changing its jobs.");
+    if (index < 0 || index >= scheduler->moduleState()->jobs().count())
+        return tr("This job does not exist any more.");
+
+    scheduler->removeOneJob(index);
+    setJobs(scheduler->moduleState()->getJSONJobs());
+    return QString();
+}
+
+QString SchedulerBridge::saveSchedule(const QUrl &fileUrl)
+{
+    auto scheduler = this->scheduler();
+    if (scheduler == nullptr)
+        return tr("Start Ekos to save the schedule.");
+    if (!fileUrl.isLocalFile())
+        return tr("Choose a file on this computer.");
+
+    QString path = fileUrl.toLocalFile();
+    if (QFileInfo(path).suffix().isEmpty())
+        path += QStringLiteral(".esl");
+    return scheduler->saveFile(QUrl::fromLocalFile(path)) ? QString() : tr("Could not save %1.").arg(path);
+}
+
+QVariantMap SchedulerBridge::nightSettings() const
+{
+    return
+    {
+        {QStringLiteral("duskOffset"), Options::duskOffset()},
+        {QStringLiteral("dawnOffset"), Options::dawnOffset()},
+        {QStringLiteral("preDawn"), Options::preDawnTime()},
+        {QStringLiteral("startupProcedure"), Options::schedulerStartupEnabled()},
+        {QStringLiteral("shutdownProcedure"), Options::schedulerShutdownEnabled()},
+        {QStringLiteral("rememberProgress"), Options::rememberJobProgress()},
+    };
+}
+
+void SchedulerBridge::setNightSetting(const QString &key, const QVariant &value)
+{
+    auto scheduler = this->scheduler();
+
+    if (key == QLatin1String("duskOffset"))
+        Options::setDuskOffset(qBound(-6.0, value.toDouble(), 6.0));
+    else if (key == QLatin1String("dawnOffset"))
+        Options::setDawnOffset(qBound(-6.0, value.toDouble(), 6.0));
+    else if (key == QLatin1String("preDawn"))
+        Options::setPreDawnTime(qBound(0.0, value.toDouble(), 240.0));
+    else if (key == QLatin1String("rememberProgress"))
+        Options::setRememberJobProgress(value.toBool());
+    // The Scheduler's own check boxes keep these options and its state in step.
+    else if (key == QLatin1String("startupProcedure"))
+    {
+        if (scheduler)
+            scheduler->schedulerStartupEnabled->setChecked(value.toBool());
+        else
+            Options::setSchedulerStartupEnabled(value.toBool());
+    }
+    else if (key == QLatin1String("shutdownProcedure"))
+    {
+        if (scheduler)
+            scheduler->schedulerShutdownEnabled->setChecked(value.toBool());
+        else
+            Options::setSchedulerShutdownEnabled(value.toBool());
+    }
+    else
+        return;
+
+    Options::self()->save();
+
+    // Twilight offsets move dusk and dawn, and the job times with them.
+    if (key.endsWith(QLatin1String("Offset")) || key == QLatin1String("preDawn"))
+    {
+        m_Dawn = m_Dusk = QDateTime();
+        updateNight();
+        if (scheduler && !running())
+            scheduler->process()->startJobEvaluation();
+    }
+    Q_EMIT nightChanged();
 }
 
 }

@@ -49,9 +49,25 @@ RowLayout {
                     Layout.fillWidth: true
                 }
                 ValueLabel {
+                    visible: focuser.trains.length <= 1
                     caption: qsTr("Optical train")
                     value: focuser.train
                     Layout.fillWidth: true
+                }
+                ColumnLayout {
+                    // With several focusers, choose the train to work on.
+                    visible: focuser.trains.length > 1
+                    spacing: 2
+                    Layout.fillWidth: true
+
+                    FieldLabel { text: qsTr("Optical train") }
+                    ChoiceBox {
+                        model: focuser.trains
+                        currentIndex: Math.max(0, Array.from(focuser.trains).indexOf(focuser.train))
+                        enabled: !focuser.busy
+                        onActivated: function(index) { focuser.train = focuser.trains[index] }
+                        Layout.fillWidth: true
+                    }
                 }
             }
 

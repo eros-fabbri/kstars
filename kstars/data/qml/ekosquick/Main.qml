@@ -192,7 +192,11 @@ ApplicationWindow {
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // A tall page must not make the window taller: it gets the room there is.
+                Layout.minimumHeight: 0
+                Layout.preferredHeight: 0
                 Layout.margins: Theme.padding
+                clip: true
                 currentIndex: window.currentPage
 
                 SessionPage {}

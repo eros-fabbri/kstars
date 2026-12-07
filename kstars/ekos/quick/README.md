@@ -23,22 +23,26 @@ properties with change signals. QML never touches Ekos objects directly.
 
 - **Session**: latest frame, and the state and main controls of mount, capture, guide and align.
 - **Mount**: position, go to an object by name, tracking, park, stop.
-- **Capture**: load an `.esq` sequence, target name, start, pause, resume, abort, progress.
+- **Capture**: the sequence as a job list (type, filter, exposure, count, ISO or gain, binning, delay) to add,
+  edit and remove jobs; load and save `.esq` files; target name, start, pause, resume, abort, progress.
 - **Align**: capture and solve, solver action, last solution.
 - **Focus**: autofocus, single frames, manual moves in or out, HFR and temperature, the autofocus curve and
-  the HFR history. Follows the main optical train.
+  the HFR history. A choice of optical train when the profile has more than one focuser.
 - **Guide**: calibrate, guide, dither, stop, RMS and its history.
 - **Scheduler**: the astronomical night with the jobs placed on it and the current time, start, pause, stop,
-  load an `.esl` schedule, and the job list with status, altitude, times and frames.
+  load and save `.esl` schedules, the job list with status, altitude, times and frames, a job editor (target
+  from the catalogs, sequence, minimum altitude, Moon separation, twilight, steps, repeats) and the night
+  options (dusk and dawn offsets, pre-dawn margin, startup and shutdown procedures, remembered progress).
 - **Equipment**: profiles (local or remote INDI server, Web Manager, auto connect, guiding, drivers picked
-  from the catalog with a search) and the optical trains of the running profile.
+  from the catalog with a search) and, in a second tab, the optical trains of the running profile: add,
+  rename, remove, and pick mount, scope, camera, filter wheel, focuser, rotator, guider, caps and reducer.
 - **Log**: the Ekos log.
 
 Settings the interface does not have yet are reached through **Classic Ekos** in the top bar.
 
 ## Next steps
 
-- Edit optical trains here; for now **Edit** opens the classic train editor.
-- Scheduler: create and edit jobs, and the startup and shutdown options (park at dawn, twilight offsets).
-- Capture: edit a sequence (filters, exposures, counts) instead of loading one.
-- Focus: choose the optical train when a profile has more than one focuser.
+- Scheduler: start conditions other than "as soon as possible" (a time, a culmination offset) and end times.
+- Capture: per-job file naming and upload options, calibration (flats by ADU, dark library).
+- Align and guide settings (solver options, guide calibration and algorithm), now only in Classic Ekos.
+- Test on a real night with the OAT, then show the Ekos developers.

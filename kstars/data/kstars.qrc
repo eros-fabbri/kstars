@@ -71,6 +71,10 @@
         <file>qml/ekosquick/StatusPill.qml</file>
         <file>qml/ekosquick/Theme.qml</file>
         <file>qml/ekosquick/ValueLabel.qml</file>
+        <file>qml/ekosquick/JobEditor.qml</file>
+        <file>qml/ekosquick/NightOptions.qml</file>
+        <file>qml/ekosquick/TargetEditor.qml</file>
+        <file>qml/ekosquick/TrainsPanel.qml</file>
         <file>qml/ekosquick/qmldir</file>
         <file>icons/kstars_terrain.png</file>
         <file>icons/kstars_imageoverlay.png</file>

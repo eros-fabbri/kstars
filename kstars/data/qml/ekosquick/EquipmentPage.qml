@@ -10,7 +10,7 @@ import QtQuick.Layouts
 import org.kde.kstars.ekosquick
 
 // Equipment: the profiles (INDI drivers, local or remote server, guiding) and the optical trains.
-RowLayout {
+ColumnLayout {
     id: page
     spacing: Theme.padding
 
@@ -81,6 +81,30 @@ RowLayout {
             message = error
         }
     }
+
+    // Tabs
+    RowLayout {
+        spacing: 8
+
+        Repeater {
+            model: [qsTr("Profiles"), qsTr("Optical trains")]
+            delegate: ActionButton {
+                required property string modelData
+                required property int index
+                text: modelData
+                kind: tabs.currentIndex === index ? "primary" : "normal"
+                onClicked: tabs.currentIndex = index
+            }
+        }
+    }
+
+    StackLayout {
+        id: tabs
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+    RowLayout {
+        spacing: Theme.padding
 
     // Profiles
     Card {
@@ -452,100 +476,9 @@ RowLayout {
         }
     }
 
-    // Optical trains of the running profile
-    Card {
-        title: qsTr("Optical trains")
-        available: ekos.indiStatus !== EkosBridge.Idle
-        unavailableText: qsTr("Optical trains belong to the profile: start Ekos to see them")
-        Layout.preferredWidth: 330
-        Layout.fillHeight: true
+    }
 
-        ListView {
-            id: trainList
-            model: editor.opticalTrains
-            clip: true
-            spacing: Theme.spacing
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            ScrollBar.vertical: ScrollBar {}
-
-            delegate: Rectangle {
-                id: train
-                required property var modelData
-                width: trainList.width
-                height: trainColumn.implicitHeight + 24
-                radius: Theme.radius - 4
-                color: Theme.surfaceRaised
-                border.color: Theme.border
-
-                readonly property var rows: [
-                    [qsTr("Mount"), modelData.mount],
-                    [qsTr("Scope"), modelData.scope],
-                    [qsTr("Reducer"), modelData.reducer !== undefined && Number(modelData.reducer) !== 1
-                                      ? "×" + Number(modelData.reducer).toFixed(2) : ""],
-                    [qsTr("Camera"), modelData.camera],
-                    [qsTr("Filter wheel"), modelData.filterwheel],
-                    [qsTr("Focuser"), modelData.focuser],
-                    [qsTr("Rotator"), modelData.rotator],
-                    [qsTr("Guide via"), modelData.guider]
-                ].filter(r => r[1] !== undefined && r[1] !== "" && r[1] !== "--")
-
-                ColumnLayout {
-                    id: trainColumn
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 6
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Text {
-                            text: train.modelData.name
-                            color: Theme.text
-                            font.pixelSize: Theme.fontNormal
-                            font.bold: true
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        ActionButton {
-                            text: qsTr("Edit")
-                            implicitHeight: 30
-                            leftPadding: 12
-                            rightPadding: 12
-                            onClicked: editor.editOpticalTrain(train.modelData.name)
-                        }
-                    }
-                    Repeater {
-                        model: train.rows
-                        delegate: RowLayout {
-                            required property var modelData
-                            spacing: 8
-                            Layout.fillWidth: true
-                            Text {
-                                text: modelData[0]
-                                color: Theme.textMuted
-                                font.pixelSize: Theme.fontSmall
-                                Layout.preferredWidth: 80
-                            }
-                            Text {
-                                text: modelData[1]
-                                color: Theme.text
-                                font.pixelSize: Theme.fontSmall
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Text {
-            visible: trainList.count === 0
-            text: qsTr("No optical trains yet.")
-            color: Theme.textMuted
-            font.pixelSize: Theme.fontNormal
-            Layout.fillWidth: true
-        }
+    TrainsPanel {}
     }
 
     // Follow the current profile when nothing is being edited.

@@ -10,6 +10,8 @@
 #include <QJsonArray>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
+#include <QStringList>
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
@@ -18,6 +20,7 @@ namespace Ekos
 {
 class Mount;
 class Capture;
+class Camera;
 class Align;
 class Guide;
 class FocusModule;
@@ -168,6 +171,8 @@ class CaptureBridge : public ModuleBridge
         Q_PROPERTY(int jobCount READ jobCount NOTIFY progressChanged)
         Q_PROPERTY(int pendingJobCount READ pendingJobCount NOTIFY progressChanged)
         Q_PROPERTY(QString activeJob READ activeJob NOTIFY progressChanged)
+        Q_PROPERTY(QVariantList sequence READ sequence NOTIFY sequenceChanged)
+        Q_PROPERTY(QVariantMap jobOptions READ jobOptions NOTIFY sequenceChanged)
 
     public:
         explicit CaptureBridge(QObject *parent = nullptr);
@@ -219,12 +224,39 @@ class CaptureBridge : public ModuleBridge
         /** Loads an .esq sequence file into the queue. */
         Q_INVOKABLE bool loadSequence(const QUrl &fileUrl);
 
+        /**
+         * The jobs of the main camera's queue, as maps: type, filter, exposure (seconds), count, completed,
+         * delay (seconds), iso (empty when the camera has no ISO), gain (-1 when unset), binning, status (text)
+         * and state (Ekos::JOBStatus).
+         */
+        QVariantList sequence() const;
+        /**
+         * What a job can be set to on the main camera: types, filters and isos (lists of names), hasGain,
+         * gainMin, gainMax, binMax, exposureMin and exposureMax.
+         */
+        QVariantMap jobOptions() const;
+        /** The settings of one job, as in sequence(). */
+        Q_INVOKABLE QVariantMap jobSettings(int index) const;
+
+        /**
+         * Adds a job, or changes the job at index, with settings as in sequence(). Jobs are made by the
+         * camera's own job editor, so they are checked and stored as when made in Classic Ekos.
+         * Each returns an empty string on success, or why it failed.
+         */
+        Q_INVOKABLE QString addJob(const QVariantMap &settings);
+        Q_INVOKABLE QString updateJob(int index, const QVariantMap &settings);
+        Q_INVOKABLE QString removeJob(int index);
+        Q_INVOKABLE QString clearSequence();
+        /** Saves the queue as an .esq file, which the Scheduler can use. */
+        Q_INVOKABLE QString saveSequence(const QUrl &fileUrl);
+
     Q_SIGNALS:
         void stateChanged();
         void progressChanged();
         // Separate from progressChanged(), which fires every second: a field bound to the target name
         // would otherwise lose what the user is typing.
         void targetNameChanged();
+        void sequenceChanged();
 
     protected:
         void connectModule(QObject *module) override;
@@ -232,6 +264,12 @@ class CaptureBridge : public ModuleBridge
 
     private:
         Ekos::Capture *capture() const;
+        /** The main camera, or null when Ekos has none yet. */
+        Ekos::Camera *mainCamera() const;
+        /** Why the queue cannot be edited now, or an empty string. */
+        QString editBlocker() const;
+        /** Fills the camera's job editor with settings. */
+        QString applySettings(Ekos::Camera *camera, const QVariantMap &settings) const;
         void setState(int state);
         void refreshProgress();
 
@@ -370,15 +408,16 @@ class GuideBridge : public ModuleBridge
 /**
  * @brief Exposes the Ekos Focus module: HFR, focuser position, autofocus and manual moves.
  *
- * Ekos has one focuser per optical train. The bridge follows the main one, the train of the first
- * focuser, which is the train the other pages use as well.
+ * Ekos has one focuser per optical train. The bridge follows one train at a time: the main one, the train
+ * of the first focuser, until another is chosen with setTrain().
  */
 class FocusBridge : public ModuleBridge
 {
         Q_OBJECT
         Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
         Q_PROPERTY(bool autofocusRunning READ autofocusRunning NOTIFY stateChanged)
-        Q_PROPERTY(QString train READ train NOTIFY stateChanged)
+        Q_PROPERTY(QString train READ train WRITE setTrain NOTIFY stateChanged)
+        Q_PROPERTY(QStringList trains READ trains NOTIFY trainsChanged)
         Q_PROPERTY(double hfr READ hfr NOTIFY measurementChanged)
         Q_PROPERTY(int position READ position NOTIFY measurementChanged)
         Q_PROPERTY(bool hasTemperature READ hasTemperature NOTIFY measurementChanged)
@@ -402,6 +441,10 @@ class FocusBridge : public ModuleBridge
         {
             return m_Train;
         }
+        /** Follows another optical train, forgetting the measurements of the previous one. */
+        void setTrain(const QString &train);
+        /** The optical trains that have a focuser. */
+        QStringList trains() const;
         double hfr() const
         {
             return m_HFR;
@@ -445,6 +488,7 @@ class FocusBridge : public ModuleBridge
         void stateChanged();
         void measurementChanged();
         void curveChanged();
+        void trainsChanged();
 
     protected:
         void connectModule(QObject *module) override;
@@ -457,6 +501,7 @@ class FocusBridge : public ModuleBridge
         void setState(int state);
 
         QString m_Train;
+        QSet<QString> m_KnownTrains;
         bool m_Busy {false};
         bool m_AutofocusRunning {false};
         double m_HFR {0};
@@ -479,6 +524,7 @@ class SchedulerBridge : public ModuleBridge
         Q_PROPERTY(QDateTime dusk READ dusk NOTIFY nightChanged)
         Q_PROPERTY(QDateTime dawn READ dawn NOTIFY nightChanged)
         Q_PROPERTY(bool nightInProgress READ nightInProgress NOTIFY nightChanged)
+        Q_PROPERTY(QVariantMap nightSettings READ nightSettings NOTIFY nightChanged)
 
     public:
         /** Same values as Ekos::SchedulerState. */
@@ -544,6 +590,29 @@ class SchedulerBridge : public ModuleBridge
         Q_INVOKABLE void evaluate();
         /** Recomputes dusk and dawn for the current KStars time and location. */
         Q_INVOKABLE void updateNight();
+
+        /**
+         * A job as a map, for the job editor: name, ra and dec (J2000, as text), sequence (a path),
+         * minAltitude (0 for none), moonSeparation (0 for none), twilight, track, focus, align, guide (bools),
+         * completion ("once", "repeat" or "loop") and repeats. A new job has defaults for every value.
+         */
+        Q_INVOKABLE QVariantMap jobSettings(int index) const;
+        /**
+         * Adds a job (index -1) or replaces the job at index, keeping its place in the list. The target is
+         * looked up by name in the KStars catalogs; when editing, an unknown name keeps the job's coordinates.
+         * Returns an empty string on success, or why it failed.
+         */
+        Q_INVOKABLE QString saveJob(int index, const QVariantMap &settings);
+        Q_INVOKABLE QString removeJob(int index);
+        /** Saves the jobs as an .esl schedule. */
+        Q_INVOKABLE QString saveSchedule(const QUrl &fileUrl);
+
+        /**
+         * The night settings: duskOffset and dawnOffset (hours), preDawn (minutes), startupProcedure and
+         * shutdownProcedure (run the startup and shutdown queues: unpark, park, covers...), rememberProgress.
+         */
+        QVariantMap nightSettings() const;
+        Q_INVOKABLE void setNightSetting(const QString &key, const QVariant &value);
 
     Q_SIGNALS:
         void stateChanged();

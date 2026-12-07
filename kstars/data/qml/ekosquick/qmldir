@@ -11,11 +11,13 @@ FocusCurve 1.0 FocusCurve.qml
 FocusPage 1.0 FocusPage.qml
 GuidePage 1.0 GuidePage.qml
 InputField 1.0 InputField.qml
+JobEditor 1.0 JobEditor.qml
 LineChart 1.0 LineChart.qml
 LogPage 1.0 LogPage.qml
 Main 1.0 Main.qml
 MountPage 1.0 MountPage.qml
 NavButton 1.0 NavButton.qml
+NightOptions 1.0 NightOptions.qml
 NightTimeline 1.0 NightTimeline.qml
 PreviewImage 1.0 PreviewImage.qml
 ProfileBox 1.0 ProfileBox.qml
@@ -24,4 +26,6 @@ RmsChart 1.0 RmsChart.qml
 SchedulerPage 1.0 SchedulerPage.qml
 SessionPage 1.0 SessionPage.qml
 StatusPill 1.0 StatusPill.qml
+TargetEditor 1.0 TargetEditor.qml
+TrainsPanel 1.0 TrainsPanel.qml
 ValueLabel 1.0 ValueLabel.qml
