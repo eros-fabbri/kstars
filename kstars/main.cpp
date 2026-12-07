@@ -497,6 +497,11 @@ int main(int argc, char *argv[])
     QObject::connect(qApp, SIGNAL(lastWindowClosed()), qApp, SLOT(quit()));
 
     app.exec();
+
+    // Closing the main window deletes it with deleteLater(), but the event loop has stopped by then, so the
+    // deletion would run at process exit, after QApplication is gone: KStars would then release INDI, Ekos,
+    // its OpenGL windows and logging with Qt already torn down. Delete it while QApplication still exists.
+    delete KStars::Instance();
 #else
     KStarsLite::createInstance(true);
 

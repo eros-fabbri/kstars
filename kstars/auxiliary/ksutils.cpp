@@ -1030,6 +1030,13 @@ void Logging::startLoggingThread()
 
 void Logging::Shutdown()
 {
+    // Messages logged after this point (destructors run after KStars releases its resources, static
+    // destructors at exit) must not reach File(): its queue and mutex can already be destroyed, and a
+    // message handler that throws terminates the process. Send them to Qt's default handler instead.
+    const QtMessageHandler previousHandler = qInstallMessageHandler(nullptr);
+    if (previousHandler != File)
+        qInstallMessageHandler(previousHandler);
+
     s_running = false;
     s_condition.notify_one(); // Notify the logging thread to wake up and exit
     if (s_loggingThread.joinable())
