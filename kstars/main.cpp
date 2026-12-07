@@ -253,6 +253,7 @@ int main(int argc, char *argv[])
     parser.addOption(QCommandLineOption("date", i18n("Date and time."), "string"));
     parser.addOption(QCommandLineOption("paused", i18n("Start with clock paused.")));
     parser.addOption(QCommandLineOption("live-stacker", i18n("Run Live Stacker standalone mode")));
+    parser.addOption(QCommandLineOption("ekos-quick", i18n("Open the experimental Ekos interface")));
 
     // urls to open
     parser.addPositionalArgument(QStringLiteral("urls"), i18n("FITS file(s) to open."),
@@ -480,6 +481,10 @@ int main(int argc, char *argv[])
 #endif // HAVE_DBUSADDONS
 
     KStars::createInstance(true, !parser.isSet("paused"), datestring);
+
+    // Opened once the event loop runs, after the main window.
+    if (parser.isSet("ekos-quick") && KStars::Instance())
+        QMetaObject::invokeMethod(KStars::Instance(), "slotEkosQuick", Qt::QueuedConnection);
 
     // no session.. just start up normally
     const QStringList urls = parser.positionalArguments();

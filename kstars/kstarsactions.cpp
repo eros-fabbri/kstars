@@ -83,6 +83,7 @@
 #include "fitsviewer/opsfits.h"
 #ifdef HAVE_INDI
 #include "ekos/manager.h"
+#include "ekos/quick/ekosquickwindow.h"
 #include "ekos/scheduler/framingassistantui.h"
 #include "ekos/scheduler/scheduler.h"
 #include "ekos/scheduler/schedulermodulestate.h"
@@ -833,6 +834,13 @@ void KStars::slotEkos()
     }
 
 #endif
+#endif
+}
+
+void KStars::slotEkosQuick()
+{
+#if defined(HAVE_CFITSIO) && defined(HAVE_INDI)
+    EkosQuick::Window::show();
 #endif
 }
 

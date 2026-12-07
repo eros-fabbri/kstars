@@ -1,0 +1,365 @@
+/*
+    SPDX-FileCopyrightText: 2026 Eros Fabbri
+
+    SPDX-License-Identifier: GPL-2.0-or-later
+*/
+
+#pragma once
+
+#include <QObject>
+#include <QPointer>
+#include <QTimer>
+#include <QVariantMap>
+
+namespace Ekos
+{
+class Mount;
+class Capture;
+class Align;
+class Guide;
+}
+
+namespace EkosQuick
+{
+
+/**
+ * @brief ModuleBridge is the base of the objects that expose one Ekos module to the QML user interface.
+ *
+ * Ekos creates its modules when it starts and deletes them when it stops, while the QML interface keeps
+ * one bridge per module for its whole life. A bridge is therefore attached to a module when the module
+ * appears, reports whether it is available, and detaches itself when the module is deleted.
+ */
+class ModuleBridge : public QObject
+{
+        Q_OBJECT
+        Q_PROPERTY(bool available READ available NOTIFY availableChanged)
+        Q_PROPERTY(QString statusText READ statusText NOTIFY statusTextChanged)
+
+    public:
+        explicit ModuleBridge(QObject *parent = nullptr);
+
+        bool available() const
+        {
+            return !m_Module.isNull();
+        }
+        QString statusText() const
+        {
+            return m_StatusText;
+        }
+
+        /** Attaches the bridge to a module, or detaches it when module is null. */
+        void attach(QObject *module);
+
+    Q_SIGNALS:
+        void availableChanged();
+        void statusTextChanged();
+
+    protected:
+        /** Connects the bridge to the signals of the module it was just attached to. */
+        virtual void connectModule(QObject *module) = 0;
+        /** Resets the values the bridge shows when its module goes away. */
+        virtual void clear() = 0;
+
+        void setStatusText(const QString &text);
+
+        QPointer<QObject> m_Module;
+
+    private:
+        QString m_StatusText;
+};
+
+/** Exposes the Ekos Mount module: position, status, goto, park and tracking. */
+class MountBridge : public ModuleBridge
+{
+        Q_OBJECT
+        Q_PROPERTY(QString ra READ ra NOTIFY coordsChanged)
+        Q_PROPERTY(QString dec READ dec NOTIFY coordsChanged)
+        Q_PROPERTY(QString alt READ alt NOTIFY coordsChanged)
+        Q_PROPERTY(QString az READ az NOTIFY coordsChanged)
+        Q_PROPERTY(QString hourAngle READ hourAngle NOTIFY coordsChanged)
+        Q_PROPERTY(QString pierSide READ pierSide NOTIFY coordsChanged)
+        Q_PROPERTY(bool parked READ parked NOTIFY stateChanged)
+        Q_PROPERTY(bool tracking READ tracking NOTIFY stateChanged)
+        Q_PROPERTY(bool slewing READ slewing NOTIFY stateChanged)
+        Q_PROPERTY(bool canPark READ canPark NOTIFY stateChanged)
+
+    public:
+        explicit MountBridge(QObject *parent = nullptr);
+
+        QString ra() const
+        {
+            return m_RA;
+        }
+        QString dec() const
+        {
+            return m_Dec;
+        }
+        QString alt() const
+        {
+            return m_Alt;
+        }
+        QString az() const
+        {
+            return m_Az;
+        }
+        QString hourAngle() const
+        {
+            return m_HourAngle;
+        }
+        QString pierSide() const
+        {
+            return m_PierSide;
+        }
+        bool parked() const
+        {
+            return m_Parked;
+        }
+        bool tracking() const
+        {
+            return m_Tracking;
+        }
+        bool slewing() const
+        {
+            return m_Slewing;
+        }
+        bool canPark() const;
+
+        /** Slews to a named object (for example "M 42" or "NGC 7000"). Returns false if it is unknown. */
+        Q_INVOKABLE bool gotoTarget(const QString &name);
+        Q_INVOKABLE bool park();
+        Q_INVOKABLE bool unpark();
+        /** Stops any motion of the mount. */
+        Q_INVOKABLE bool abort();
+        Q_INVOKABLE void setTracking(bool enabled);
+
+    Q_SIGNALS:
+        void coordsChanged();
+        void stateChanged();
+
+    protected:
+        void connectModule(QObject *module) override;
+        void clear() override;
+
+    private:
+        Ekos::Mount *mount() const;
+        void setState(int status);
+
+        QString m_RA, m_Dec, m_Alt, m_Az, m_HourAngle, m_PierSide;
+        bool m_Parked {false};
+        bool m_Tracking {false};
+        bool m_Slewing {false};
+};
+
+/** Exposes the Ekos Capture module: sequence status, progress and controls. */
+class CaptureBridge : public ModuleBridge
+{
+        Q_OBJECT
+        Q_PROPERTY(bool running READ running NOTIFY stateChanged)
+        Q_PROPERTY(bool paused READ paused NOTIFY stateChanged)
+        Q_PROPERTY(QString camera READ camera NOTIFY progressChanged)
+        Q_PROPERTY(QString targetName READ targetName WRITE setTargetName NOTIFY targetNameChanged)
+        Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
+        Q_PROPERTY(QString remaining READ remaining NOTIFY progressChanged)
+        Q_PROPERTY(int jobCount READ jobCount NOTIFY progressChanged)
+        Q_PROPERTY(int pendingJobCount READ pendingJobCount NOTIFY progressChanged)
+        Q_PROPERTY(QString activeJob READ activeJob NOTIFY progressChanged)
+
+    public:
+        explicit CaptureBridge(QObject *parent = nullptr);
+
+        bool running() const
+        {
+            return m_Running;
+        }
+        bool paused() const
+        {
+            return m_Paused;
+        }
+        QString camera() const
+        {
+            return m_Camera;
+        }
+        QString targetName() const
+        {
+            return m_TargetName;
+        }
+        void setTargetName(const QString &name);
+        double progress() const
+        {
+            return m_Progress;
+        }
+        QString remaining() const
+        {
+            return m_Remaining;
+        }
+        int jobCount() const
+        {
+            return m_JobCount;
+        }
+        int pendingJobCount() const
+        {
+            return m_PendingJobCount;
+        }
+        QString activeJob() const
+        {
+            return m_ActiveJob;
+        }
+
+        /** Starts the sequence queue, or resumes it when it is paused. */
+        Q_INVOKABLE void start();
+        /** Pauses after the current exposure. */
+        Q_INVOKABLE void pause();
+        /** Aborts the sequence queue. */
+        Q_INVOKABLE void abort();
+        /** Loads an .esq sequence file into the queue. */
+        Q_INVOKABLE bool loadSequence(const QUrl &fileUrl);
+
+    Q_SIGNALS:
+        void stateChanged();
+        void progressChanged();
+        // Separate from progressChanged(), which fires every second: a field bound to the target name
+        // would otherwise lose what the user is typing.
+        void targetNameChanged();
+
+    protected:
+        void connectModule(QObject *module) override;
+        void clear() override;
+
+    private:
+        Ekos::Capture *capture() const;
+        void setState(int state);
+        void refreshProgress();
+
+        // Capture has no change notifications for its progress, so it is read periodically.
+        QTimer m_ProgressTimer;
+        bool m_Running {false};
+        bool m_Paused {false};
+        QString m_Camera, m_TargetName, m_Remaining, m_ActiveJob;
+        double m_Progress {0};
+        int m_JobCount {0};
+        int m_PendingJobCount {0};
+};
+
+/** Exposes the Ekos Align module: plate solving and its last solution. */
+class AlignBridge : public ModuleBridge
+{
+        Q_OBJECT
+        Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
+        Q_PROPERTY(int solverAction READ solverAction WRITE setSolverAction NOTIFY solverActionChanged)
+        Q_PROPERTY(bool hasSolution READ hasSolution NOTIFY solutionChanged)
+        Q_PROPERTY(QString solutionRA READ solutionRA NOTIFY solutionChanged)
+        Q_PROPERTY(QString solutionDec READ solutionDec NOTIFY solutionChanged)
+        Q_PROPERTY(double positionAngle READ positionAngle NOTIFY solutionChanged)
+        Q_PROPERTY(double pixelScale READ pixelScale NOTIFY solutionChanged)
+        Q_PROPERTY(QString fieldOfView READ fieldOfView NOTIFY solutionChanged)
+        Q_PROPERTY(double targetError READ targetError NOTIFY solutionChanged)
+
+    public:
+        /** What Align does with a solution, as in the Align module (GOTO_SYNC, GOTO_SLEW, GOTO_NOTHING). */
+        enum SolverAction
+        {
+            SyncAction = 0,
+            SlewToTargetAction = 1,
+            NothingAction = 2
+        };
+        Q_ENUM(SolverAction)
+
+        explicit AlignBridge(QObject *parent = nullptr);
+
+        bool busy() const
+        {
+            return m_Busy;
+        }
+        int solverAction() const
+        {
+            return m_SolverAction;
+        }
+        void setSolverAction(int action);
+        bool hasSolution() const
+        {
+            return !m_Solution.isEmpty();
+        }
+        QString solutionRA() const;
+        QString solutionDec() const;
+        double positionAngle() const;
+        double pixelScale() const;
+        QString fieldOfView() const;
+        double targetError() const;
+
+        /** Captures an image and solves it, then applies the solver action. */
+        Q_INVOKABLE bool captureAndSolve();
+        Q_INVOKABLE void abort();
+
+    Q_SIGNALS:
+        void stateChanged();
+        void solverActionChanged();
+        void solutionChanged();
+
+    protected:
+        void connectModule(QObject *module) override;
+        void clear() override;
+
+    private:
+        Ekos::Align *align() const;
+        void setState(int state);
+
+        bool m_Busy {false};
+        int m_SolverAction {SlewToTargetAction};
+        QVariantMap m_Solution;
+};
+
+/** Exposes the Ekos Guide module: guiding status, RMS error and controls. */
+class GuideBridge : public ModuleBridge
+{
+        Q_OBJECT
+        Q_PROPERTY(bool guiding READ guiding NOTIFY stateChanged)
+        Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
+        Q_PROPERTY(double rmsRA READ rmsRA NOTIFY rmsChanged)
+        Q_PROPERTY(double rmsDE READ rmsDE NOTIFY rmsChanged)
+        Q_PROPERTY(double rmsTotal READ rmsTotal NOTIFY rmsChanged)
+
+    public:
+        explicit GuideBridge(QObject *parent = nullptr);
+
+        bool guiding() const
+        {
+            return m_Guiding;
+        }
+        bool busy() const
+        {
+            return m_Busy;
+        }
+        double rmsRA() const
+        {
+            return m_RmsRA;
+        }
+        double rmsDE() const
+        {
+            return m_RmsDE;
+        }
+        double rmsTotal() const;
+
+        Q_INVOKABLE bool guide();
+        Q_INVOKABLE bool calibrate();
+        Q_INVOKABLE bool dither();
+        Q_INVOKABLE bool abort();
+
+    Q_SIGNALS:
+        void stateChanged();
+        void rmsChanged();
+
+    protected:
+        void connectModule(QObject *module) override;
+        void clear() override;
+
+    private:
+        Ekos::Guide *guideModule() const;
+        void setState(int state);
+
+        bool m_Guiding {false};
+        bool m_Busy {false};
+        double m_RmsRA {0};
+        double m_RmsDE {0};
+};
+
+}

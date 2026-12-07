@@ -44,6 +44,24 @@
         <file>qml/whatisinteresting/wiview.qml</file>
         <file>qml/mount/mountbox.qml</file>
         <file>qml/mount/timer.qml</file>
+        <file>qml/ekosquick/ActionButton.qml</file>
+        <file>qml/ekosquick/AlignPage.qml</file>
+        <file>qml/ekosquick/CapturePage.qml</file>
+        <file>qml/ekosquick/Card.qml</file>
+        <file>qml/ekosquick/GuidePage.qml</file>
+        <file>qml/ekosquick/LogPage.qml</file>
+        <file>qml/ekosquick/Main.qml</file>
+        <file>qml/ekosquick/MountPage.qml</file>
+        <file>qml/ekosquick/NavButton.qml</file>
+        <file>qml/ekosquick/PreviewImage.qml</file>
+        <file>qml/ekosquick/ProfileBox.qml</file>
+        <file>qml/ekosquick/ProgressLine.qml</file>
+        <file>qml/ekosquick/RmsChart.qml</file>
+        <file>qml/ekosquick/SessionPage.qml</file>
+        <file>qml/ekosquick/StatusPill.qml</file>
+        <file>qml/ekosquick/Theme.qml</file>
+        <file>qml/ekosquick/ValueLabel.qml</file>
+        <file>qml/ekosquick/qmldir</file>
         <file>icons/kstars_terrain.png</file>
         <file>icons/kstars_imageoverlay.png</file>
         <file>icons/kstars_developer.png</file>

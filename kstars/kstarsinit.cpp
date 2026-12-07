@@ -500,6 +500,9 @@ void KStars::initActions()
          << i18n("Ekos") << QKeySequence(Qt::CTRL | Qt::Key_K);
     ka->setShortcutContext(Qt::ApplicationShortcut);
 
+    actionCollection()->addAction("ekosQuick", this, SLOT(slotEkosQuick()))
+            << i18n("Ekos (New Interface, Experimental)");
+
     ka = actionCollection()->addAction("pushToAssistant", this,
                                        SLOT(slotPushToAssistant())) << i18n("Push-To Assistant") << QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G);
     ka->setShortcutContext(Qt::ApplicationShortcut);

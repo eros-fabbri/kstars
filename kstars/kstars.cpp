@@ -24,6 +24,9 @@
 #include "skycomponents/starblockfactory.h"
 #ifdef HAVE_INDI
 #include "ekos/manager.h"
+#ifdef HAVE_CFITSIO
+#include "ekos/quick/ekosquickwindow.h"
+#endif
 #include "indi/drivermanager.h"
 #include "indi/guimanager.h"
 #include "indi/indilistener.h"
@@ -350,6 +353,10 @@ void KStars::releaseResources()
     }
 
     qCInfo(KSTARS) << "Releasing INDI/Ekos resources...";
+#ifdef HAVE_CFITSIO
+    // The experimental Ekos interface uses Ekos, so it goes first.
+    EkosQuick::Window::release();
+#endif
     // Release INDI and Ekos resources first
     GUIManager::release();
     Ekos::Manager::release();

@@ -786,6 +786,9 @@ class KStars : public KXmlGuiWindow
         /** action slot: open Ekos panel */
         void slotEkos();
 
+        /** action slot: open the experimental QML interface of Ekos */
+        void slotEkosQuick();
+
         /** action slot: open push to assistant */
         void slotPushToAssistant();
 

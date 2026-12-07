@@ -226,6 +226,11 @@ if (INDI_FOUND)
 
             # Manager
             ekos/manager.cpp
+
+            # Experimental QML interface
+            ekos/quick/ekosbridge.cpp
+            ekos/quick/ekosquickwindow.cpp
+            ekos/quick/modulebridges.cpp
             ekos/manager/focusprogresswidget.cpp
             ekos/manager/guidemanager.cpp
             ekos/manager/meridianflipstate.cpp
