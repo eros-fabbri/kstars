@@ -124,6 +124,8 @@ void MountBridge::connectModule(QObject *module)
         Q_EMIT coordsChanged();
     });
 
+    connect(mountModule, &Ekos::Mount::slewRateChanged, this, &MountBridge::slewRateChanged);
+
     setState(mountModule->status());
 }
 
@@ -149,6 +151,8 @@ void MountBridge::setState(int status)
                 || mountStatus == ISD::Mount::MOUNT_PARKING;
     setStatusText(ISD::Mount::getMountStatusString(mountStatus));
     Q_EMIT stateChanged();
+    // The driver lists its speeds once connected.
+    Q_EMIT slewRateChanged();
 }
 
 bool MountBridge::canPark() const
@@ -185,6 +189,55 @@ void MountBridge::setTracking(bool enabled)
 {
     if (auto mountModule = mount())
         mountModule->setTrackEnabled(enabled);
+}
+
+QStringList MountBridge::slewRates() const
+{
+    auto mountModule = mount();
+    if (mountModule == nullptr || mountModule->activeMount() == nullptr)
+        return {};
+    return mountModule->activeMount()->slewRates();
+}
+
+int MountBridge::slewRate() const
+{
+    auto mountModule = mount();
+    if (mountModule == nullptr || mountModule->activeMount() == nullptr)
+        return -1;
+    return mountModule->slewRate();
+}
+
+void MountBridge::setSlewRate(int index)
+{
+    auto mountModule = mount();
+    if (mountModule && index >= 0 && index < slewRates().count())
+        mountModule->setSlewRate(index);
+}
+
+void MountBridge::move(const QString &direction, bool start)
+{
+    auto mountModule = mount();
+    if (mountModule == nullptr)
+        return;
+
+    const int command = start ? ISD::Mount::MOTION_START : ISD::Mount::MOTION_STOP;
+    if (direction == QLatin1String("N"))
+        mountModule->motionCommand(command, ISD::Mount::MOTION_NORTH, -1);
+    else if (direction == QLatin1String("S"))
+        mountModule->motionCommand(command, ISD::Mount::MOTION_SOUTH, -1);
+    else if (direction == QLatin1String("W"))
+        mountModule->motionCommand(command, -1, ISD::Mount::MOTION_WEST);
+    else if (direction == QLatin1String("E"))
+        mountModule->motionCommand(command, -1, ISD::Mount::MOTION_EAST);
+}
+
+void MountBridge::stopMoving()
+{
+    auto mountModule = mount();
+    if (mountModule == nullptr)
+        return;
+    mountModule->motionCommand(ISD::Mount::MOTION_STOP, ISD::Mount::MOTION_NORTH, ISD::Mount::MOTION_WEST);
+    mountModule->motionCommand(ISD::Mount::MOTION_STOP, ISD::Mount::MOTION_SOUTH, ISD::Mount::MOTION_EAST);
 }
 
 // Capture

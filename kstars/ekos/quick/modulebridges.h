@@ -90,6 +90,9 @@ class MountBridge : public ModuleBridge
         Q_PROPERTY(bool tracking READ tracking NOTIFY stateChanged)
         Q_PROPERTY(bool slewing READ slewing NOTIFY stateChanged)
         Q_PROPERTY(bool canPark READ canPark NOTIFY stateChanged)
+        /** The speeds of the mount for manual moves, slowest first, as the driver names them. */
+        Q_PROPERTY(QStringList slewRates READ slewRates NOTIFY slewRateChanged)
+        Q_PROPERTY(int slewRate READ slewRate WRITE setSlewRate NOTIFY slewRateChanged)
 
     public:
         explicit MountBridge(QObject *parent = nullptr);
@@ -140,9 +143,21 @@ class MountBridge : public ModuleBridge
         Q_INVOKABLE bool abort();
         Q_INVOKABLE void setTracking(bool enabled);
 
+        QStringList slewRates() const;
+        int slewRate() const;
+        void setSlewRate(int index);
+        /**
+         * Starts or stops a manual move: direction is "N", "S", "E" or "W". The mount moves until the matching
+         * stop, or stopMoving().
+         */
+        Q_INVOKABLE void move(const QString &direction, bool start);
+        /** Stops the manual moves on both axes. */
+        Q_INVOKABLE void stopMoving();
+
     Q_SIGNALS:
         void coordsChanged();
         void stateChanged();
+        void slewRateChanged();
 
     protected:
         void connectModule(QObject *module) override;

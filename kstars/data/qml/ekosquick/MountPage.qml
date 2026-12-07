@@ -8,9 +8,47 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Mount position, goto by name, park and tracking.
+// Mount position, goto by name, manual moves, park and tracking.
 ColumnLayout {
+    id: page
     spacing: Theme.padding
+
+    // A direction button of the move pad: the mount moves while it is held down.
+    component PadButton: AbstractButton {
+        id: padButton
+        property string direction
+        implicitWidth: 64
+        implicitHeight: 52
+        enabled: mount.available && !mount.parked
+        text: direction
+        onPressedChanged: mount.move(direction, pressed)
+        onCanceled: mount.move(direction, false)
+
+        background: Rectangle {
+            radius: Theme.radius - 2
+            color: padButton.pressed ? Theme.accent : padButton.hovered ? Theme.border : Theme.surfaceRaised
+            border.color: Theme.border
+            opacity: padButton.enabled ? 1 : 0.4
+        }
+        contentItem: Text {
+            text: padButton.text
+            color: padButton.pressed ? Theme.background : Theme.text
+            font.pixelSize: Theme.fontLarge
+            font.bold: true
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+    }
+
+    // Never leave the mount moving when the page or the window goes away while a button is held.
+    onVisibleChanged: if (!visible) mount.stopMoving()
+    Connections {
+        target: page.Window.window
+        function onActiveChanged() {
+            if (page.Window.window && !page.Window.window.active)
+                mount.stopMoving()
+        }
+    }
 
     readonly property var mount: ekos.mount
 
@@ -94,6 +132,55 @@ ColumnLayout {
                 visible: text !== ""
                 color: Theme.danger
                 font.pixelSize: Theme.fontSmall
+            }
+        }
+
+        Card {
+            title: qsTr("Move")
+            available: mount.available
+            unavailableText: qsTr("Connect the mount to move it")
+            Layout.preferredWidth: 250
+            Layout.alignment: Qt.AlignTop
+
+            Text {
+                text: qsTr("Hold a direction down to move.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                Layout.fillWidth: true
+            }
+            GridLayout {
+                columns: 3
+                rowSpacing: 6
+                columnSpacing: 6
+                Layout.alignment: Qt.AlignHCenter
+
+                Item { implicitWidth: 64; implicitHeight: 52 }
+                PadButton { direction: "N" }
+                Item { implicitWidth: 64; implicitHeight: 52 }
+                PadButton { direction: "W" }
+                ActionButton {
+                    text: "■"
+                    kind: "danger"
+                    implicitWidth: 64
+                    implicitHeight: 52
+                    onClicked: {
+                        mount.stopMoving()
+                        mount.abort()
+                    }
+                }
+                PadButton { direction: "E" }
+                Item { implicitWidth: 64; implicitHeight: 52 }
+                PadButton { direction: "S" }
+                Item { implicitWidth: 64; implicitHeight: 52 }
+            }
+
+            FieldLabel { text: qsTr("Speed"); visible: mount.slewRates.length > 0 }
+            ChoiceBox {
+                visible: mount.slewRates.length > 0
+                model: mount.slewRates
+                currentIndex: mount.slewRate
+                onActivated: function(index) { mount.slewRate = index }
+                Layout.fillWidth: true
             }
         }
 
