@@ -405,8 +405,11 @@ void ServerManager::stopDriver(const QSharedPointer<DriverInfo> &driver)
 }
 
 
-bool ServerManager::restartDriver(const QSharedPointer<DriverInfo> &driver)
+bool ServerManager::restartDriver(const QSharedPointer<DriverInfo> &driverRef)
 {
+    // removeManagedDriver() below removes the driver's devices, which can destroy the pointer that
+    // driverRef refers to: keep the driver alive for the whole restart.
+    const QSharedPointer<DriverInfo> driver = driverRef;
     auto cm = driver->getClientManager();
     const auto label = driver->getLabel();
 

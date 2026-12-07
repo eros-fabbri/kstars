@@ -4147,14 +4147,20 @@ void Manager::restartDriver(const QString &deviceName)
     qCInfo(KSTARS_EKOS) << "Restarting driver" << deviceName;
     if (m_LocalMode)
     {
-        for (auto &oneDevice : INDIListener::devices())
+        // Restarting removes the device from INDIListener::devices() and destroys it, so find the driver
+        // first, keep it, and restart it after the loop.
+        QSharedPointer<DriverInfo> driverInfo;
+        for (const auto &oneDevice : INDIListener::devices())
         {
             if (oneDevice->getDeviceName() == deviceName)
             {
-                DriverManager::Instance()->restartDriver(oneDevice->getDriverInfo());
+                driverInfo = oneDevice->getDriverInfo();
                 break;
             }
         }
+
+        if (driverInfo)
+            DriverManager::Instance()->restartDriver(driverInfo);
     }
     else
         INDI::WebManager::restartDriver(m_CurrentProfile, deviceName);

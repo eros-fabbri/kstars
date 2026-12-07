@@ -249,8 +249,13 @@ void ClientManager::appendManagedDriver(const QSharedPointer<DriverInfo> &driver
     sManager = driver->getServerManager();
 }
 
-void ClientManager::removeManagedDriver(const QSharedPointer<DriverInfo> &driver)
+void ClientManager::removeManagedDriver(const QSharedPointer<DriverInfo> &driverRef)
 {
+    // driverRef can refer to a pointer held by one of the devices removed below (for example a restart
+    // started from ISD::GenericDevice::getDriverInfo()). Removing that device destroys the pointer that
+    // driverRef refers to, and possibly the driver itself: keep the driver alive until the end.
+    const QSharedPointer<DriverInfo> driver = driverRef;
+
     if (m_ManagedDrivers.empty())
     {
         qCDebug(KSTARS_INDI) << "removeManagedDriver: no managed drivers!";
