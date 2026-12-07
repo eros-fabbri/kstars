@@ -5,6 +5,7 @@
 */
 
 import QtQuick
+import QtQuick.Dialogs
 import QtQuick.Layouts
 
 // The form of a capture job: frame type, filter, exposure, count, delay, ISO or gain, and binning. It adds a
@@ -26,6 +27,7 @@ Card {
         return list
     }
     property string message
+    readonly property var uploads: options.uploads ? Array.from(options.uploads) : []
 
     title: editIndex < 0 ? qsTr("New job") : qsTr("Job %1").arg(editIndex + 1)
     available: capture.available && types.length > 0
@@ -46,7 +48,28 @@ Card {
         isoBox.currentIndex = Math.max(0, isos.indexOf(job.iso))
         gainField.text = job.gain >= 0 ? String(job.gain) : ""
         binBox.currentIndex = Math.max(0, job.binning - 1)
+        directoryField.text = job.directory || ""
+        formatField.text = job.format || ""
+        suffixField.text = String(job.suffix || 3)
+        uploadBox.currentIndex = Math.max(0, job.upload || 0)
+        remoteField.text = job.remoteDirectory || ""
     }
+
+    // A new job starts with the folder and name format of Classic Ekos' job editor.
+    function loadFileDefaults() {
+        if (directoryField.text === "")
+            directoryField.text = options.directory || ""
+        if (formatField.text === "")
+            formatField.text = options.format || ""
+        if (suffixField.text === "")
+            suffixField.text = String(options.suffix || 3)
+        if (remoteField.text === "")
+            remoteField.text = options.remoteDirectory || ""
+        if (options.upload !== undefined && editIndex < 0)
+            uploadBox.currentIndex = options.upload
+    }
+    onOptionsChanged: loadFileDefaults()
+    Component.onCompleted: loadFileDefaults()
 
     function settings() {
         return {
@@ -57,7 +80,12 @@ Card {
             delay: parseInt(delayField.text) || 0,
             iso: isos.length > 0 ? isoBox.currentText : "",
             gain: gainField.text !== "" ? Number(gainField.text.replace(",", ".")) : -1,
-            binning: binBox.currentIndex + 1
+            binning: binBox.currentIndex + 1,
+            directory: directoryField.text.trim(),
+            format: formatField.text.trim(),
+            suffix: parseInt(suffixField.text) || 3,
+            upload: uploads.length > 0 ? uploadBox.currentIndex : -1,
+            remoteDirectory: remoteField.text.trim()
         }
     }
 
@@ -151,6 +179,75 @@ Card {
             Layout.columnSpan: 2
             Layout.fillWidth: true
         }
+
+        // Where the frames go.
+        FieldLabel { text: qsTr("Folder"); Layout.columnSpan: 2; Layout.topMargin: 4 }
+        RowLayout {
+            spacing: 8
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+
+            InputField {
+                id: directoryField
+                placeholderText: qsTr("Folder on this computer")
+                Layout.fillWidth: true
+            }
+            ActionButton {
+                text: qsTr("Browse…")
+                onClicked: folderDialog.open()
+            }
+        }
+
+        FieldLabel { text: qsTr("File name"); Layout.topMargin: 4 }
+        FieldLabel { text: qsTr("Number digits"); Layout.topMargin: 4 }
+        InputField {
+            id: formatField
+            placeholderText: "/%t/%T/%F/%t_%T_%F_%e"
+            Layout.fillWidth: true
+            Layout.preferredWidth: 2
+        }
+        InputField {
+            id: suffixField
+            validator: IntValidator { bottom: 1; top: 10 }
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+        }
+        Text {
+            text: qsTr("%t target · %T type · %F filter · %e exposure · %D date · %B binning · %I ISO · %G gain · %P pier side")
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontSmall
+            wrapMode: Text.WordWrap
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+        }
+
+        FieldLabel {
+            text: qsTr("Save the frames")
+            visible: editor.uploads.length > 0
+            Layout.columnSpan: 2
+            Layout.topMargin: 4
+        }
+        ChoiceBox {
+            id: uploadBox
+            visible: editor.uploads.length > 0
+            // Locally (on this computer), remotely (where the INDI server runs), or both.
+            model: [qsTr("On this computer"), qsTr("Where INDI runs"), qsTr("Both")]
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+        }
+        InputField {
+            id: remoteField
+            visible: editor.uploads.length > 0 && uploadBox.currentIndex > 0
+            placeholderText: qsTr("Folder where INDI runs")
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+        }
+    }
+
+    FolderDialog {
+        id: folderDialog
+        title: qsTr("Folder for the frames")
+        onAccepted: directoryField.text = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, ""))
     }
 
     Text {

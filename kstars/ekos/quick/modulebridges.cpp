@@ -482,6 +482,11 @@ QVariantMap CaptureBridge::jobSettings(int index) const
                                 ? camera->captureISOS->itemText(isoIndex) : QString()},
         {QStringLiteral("gain"), gain.isValid() ? gain.toDouble() : -1.0},
         {QStringLiteral("binning"), qMax(1, binning.x())},
+        {QStringLiteral("directory"), job->getCoreProperty(Ekos::SequenceJob::SJ_LocalDirectory).toString()},
+        {QStringLiteral("format"), job->getCoreProperty(Ekos::SequenceJob::SJ_PlaceholderFormat).toString()},
+        {QStringLiteral("suffix"), job->getCoreProperty(Ekos::SequenceJob::SJ_PlaceholderSuffix).toInt()},
+        {QStringLiteral("upload"), static_cast<int>(job->getUploadMode())},
+        {QStringLiteral("remoteDirectory"), job->getRemoteDirectory().toString()},
         {QStringLiteral("status"), job->getStatusString()},
         // Ekos::JOBStatus: idle, busy, error, aborted, done.
         {QStringLiteral("state"), static_cast<int>(job->getStatus())},
@@ -513,6 +518,13 @@ QVariantMap CaptureBridge::jobOptions() const
         {QStringLiteral("binMax"), camera->captureBinHN->maximum()},
         {QStringLiteral("exposureMin"), camera->captureExposureN->minimum()},
         {QStringLiteral("exposureMax"), camera->captureExposureN->maximum()},
+        // What the job editor of Classic Ekos holds now: the defaults for a new job.
+        {QStringLiteral("directory"), camera->fileDirectoryT->text()},
+        {QStringLiteral("format"), camera->placeholderFormatT->text()},
+        {QStringLiteral("suffix"), camera->formatSuffixN->value()},
+        {QStringLiteral("uploads"), items(camera->fileUploadModeS)},
+        {QStringLiteral("upload"), camera->fileUploadModeS->currentIndex()},
+        {QStringLiteral("remoteDirectory"), camera->fileRemoteDirT->text()},
     };
 }
 
@@ -565,6 +577,26 @@ QString CaptureBridge::applySettings(Ekos::Camera *camera, const QVariantMap &se
     const double gain = settings.value(QStringLiteral("gain"), -1).toDouble();
     if (gain >= 0 && camera->captureGainN->isEnabled())
         widgets.insert(QStringLiteral("captureGainN"), gain);
+
+    // Where and how the frames are saved. An empty value keeps what the editor has.
+    const QString directory = settings.value(QStringLiteral("directory")).toString().trimmed();
+    if (!directory.isEmpty())
+        widgets.insert(QStringLiteral("fileDirectoryT"), directory);
+    const QString format = settings.value(QStringLiteral("format")).toString().trimmed();
+    if (!format.isEmpty())
+        widgets.insert(QStringLiteral("placeholderFormatT"), format);
+    if (settings.contains(QStringLiteral("suffix")))
+        widgets.insert(QStringLiteral("formatSuffixN"),
+                       qBound(camera->formatSuffixN->minimum(), settings.value(QStringLiteral("suffix")).toInt(),
+                              camera->formatSuffixN->maximum()));
+    const int upload = settings.value(QStringLiteral("upload"), -1).toInt();
+    if (upload >= 0 && upload < camera->fileUploadModeS->count())
+    {
+        widgets.insert(QStringLiteral("fileUploadModeS"), camera->fileUploadModeS->itemText(upload));
+        const QString remoteDirectory = settings.value(QStringLiteral("remoteDirectory")).toString().trimmed();
+        if (upload != ISD::Camera::UPLOAD_CLIENT && !remoteDirectory.isEmpty())
+            widgets.insert(QStringLiteral("fileRemoteDirT"), remoteDirectory);
+    }
 
     // The same path EkosLive takes: fill the job editor, then let the camera make the job.
     camera->setAllSettings(widgets);

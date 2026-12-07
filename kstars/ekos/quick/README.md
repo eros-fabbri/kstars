@@ -26,7 +26,8 @@ properties with change signals. QML never touches Ekos objects directly.
   tracking, park, stop, the meridian flip (on or off, degrees past the meridian), the altitude limits and
   the hour angle limit.
 - **Capture**: the sequence as a job list (type, filter, exposure, count, ISO or gain, binning, delay) to add,
-  edit and remove jobs; load and save `.esq` files; target name, start, pause, resume, abort, progress.
+  edit and remove jobs, with the folder, the file name format and where the frames are saved; load and save
+  `.esq` files; target name, start, pause, resume, abort, progress.
 - **Align**: capture and solve, solver action, load an image and go where it was taken, the capture
   settings (exposure, binning, ISO or gain, filter, accuracy, settling, dark frame), last solution; in a second tab the polar alignment
   assistant: the three images (automatic or manual RA rotations), then the remaining error in azimuth and
@@ -48,6 +49,6 @@ Settings the interface does not have yet are reached through **Classic Ekos** in
 ## Next steps
 
 - Scheduler: start conditions other than "as soon as possible" (a time, a culmination offset) and end times.
-- Capture: per-job file naming and upload options, calibration (flats by ADU, dark library).
+- Capture: calibration (flats by ADU, dark library).
 - Align and guide settings (solver options, guide calibration and algorithm), now only in Classic Ekos.
 - Test on a real night with the OAT, then show the Ekos developers.
