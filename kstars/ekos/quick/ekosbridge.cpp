@@ -6,7 +6,11 @@
 
 #include "ekosbridge.h"
 
+#include "ekos/align/align.h"
+#include "ekos/capture/capture.h"
+#include "ekos/guide/guide.h"
 #include "ekos/manager.h"
+#include "ekos/mount/mount.h"
 #include "fitsviewer/fitsview.h"
 
 namespace EkosQuick
