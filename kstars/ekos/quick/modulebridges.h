@@ -25,6 +25,7 @@ class Align;
 class PolarAlignmentAssistant;
 class Guide;
 class FocusModule;
+class Focus;
 class Scheduler;
 }
 
@@ -516,6 +517,11 @@ class FocusBridge : public ModuleBridge
         Q_PROPERTY(bool autofocusRunning READ autofocusRunning NOTIFY stateChanged)
         Q_PROPERTY(QString train READ train WRITE setTrain NOTIFY stateChanged)
         Q_PROPERTY(QStringList trains READ trains NOTIFY trainsChanged)
+        /**
+         * The autofocus settings of the followed train, as fields: key, label, group, kind ("choice", "number",
+         * "integer" or "bool"), value, enabled, and items for a choice, min, max and decimals for a number.
+         */
+        Q_PROPERTY(QVariantList settings READ settings NOTIFY settingsChanged)
         Q_PROPERTY(double hfr READ hfr NOTIFY measurementChanged)
         Q_PROPERTY(int position READ position NOTIFY measurementChanged)
         Q_PROPERTY(bool hasTemperature READ hasTemperature NOTIFY measurementChanged)
@@ -582,11 +588,16 @@ class FocusBridge : public ModuleBridge
         Q_INVOKABLE bool focusOut(int steps = 0);
         Q_INVOKABLE void abort();
 
+        QVariantList settings() const;
+        /** Changes one autofocus setting of the followed train. Returns why it failed, or an empty string. */
+        Q_INVOKABLE QString setSetting(const QString &key, const QVariant &value);
+
     Q_SIGNALS:
         void stateChanged();
         void measurementChanged();
         void curveChanged();
         void trainsChanged();
+        void settingsChanged();
 
     protected:
         void connectModule(QObject *module) override;
@@ -594,6 +605,10 @@ class FocusBridge : public ModuleBridge
 
     private:
         Ekos::FocusModule *focusModule() const;
+        /** The Focus instance of the followed train. */
+        Ekos::Focus *currentFocuser() const;
+        /** Follows the settings of every focuser, including those added since. */
+        void connectFocusers();
         /** True if an event of trainName concerns the train the bridge follows. */
         bool follows(const QString &trainName);
         void setState(int state);

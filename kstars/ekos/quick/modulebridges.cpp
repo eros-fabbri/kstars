@@ -26,6 +26,7 @@
 #include "skypoint.h"
 
 #include <QCheckBox>
+#include <QWidget>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFileInfo>
@@ -301,6 +302,107 @@ void MountBridge::stopMoving()
         return;
     mountModule->motionCommand(ISD::Mount::MOTION_STOP, ISD::Mount::MOTION_NORTH, ISD::Mount::MOTION_WEST);
     mountModule->motionCommand(ISD::Mount::MOTION_STOP, ISD::Mount::MOTION_SOUTH, ISD::Mount::MOTION_EAST);
+}
+
+// Settings as fields
+
+namespace
+{
+/**
+ * Describes the setting widget named name under root for a generic settings form: its kind, value and
+ * range. Returns an empty map when there is no such widget.
+ */
+QVariantMap describeWidget(const QWidget *root, const QString &name, const QString &label, const QString &group)
+{
+    QVariantMap field
+    {
+        {QStringLiteral("key"), name},
+        {QStringLiteral("label"), label},
+        {QStringLiteral("group"), group},
+    };
+
+    if (auto combo = root->findChild<QComboBox *>(name))
+    {
+        QStringList items;
+        for (int i = 0; i < combo->count(); ++i)
+            items << combo->itemText(i);
+        field[QStringLiteral("kind")] = QStringLiteral("choice");
+        field[QStringLiteral("items")] = items;
+        field[QStringLiteral("value")] = combo->currentText();
+        field[QStringLiteral("enabled")] = combo->isEnabled() && combo->count() > 0;
+    }
+    else if (auto spin = root->findChild<QDoubleSpinBox *>(name))
+    {
+        field[QStringLiteral("kind")] = QStringLiteral("number");
+        field[QStringLiteral("value")] = spin->value();
+        field[QStringLiteral("min")] = spin->minimum();
+        field[QStringLiteral("max")] = spin->maximum();
+        field[QStringLiteral("decimals")] = spin->decimals();
+        field[QStringLiteral("enabled")] = spin->isEnabled();
+    }
+    else if (auto spin = root->findChild<QSpinBox *>(name))
+    {
+        field[QStringLiteral("kind")] = QStringLiteral("integer");
+        field[QStringLiteral("value")] = spin->value();
+        field[QStringLiteral("min")] = spin->minimum();
+        field[QStringLiteral("max")] = spin->maximum();
+        field[QStringLiteral("enabled")] = spin->isEnabled();
+    }
+    else if (auto check = root->findChild<QCheckBox *>(name))
+    {
+        field[QStringLiteral("kind")] = QStringLiteral("bool");
+        field[QStringLiteral("value")] = check->isChecked();
+        field[QStringLiteral("enabled")] = check->isEnabled();
+    }
+    else
+        return {};
+
+    return field;
+}
+
+/**
+ * Checks value against the widget named name under root and converts it to what its module's setAllSettings()
+ * takes. Returns an invalid QVariant, and why in error, when the value does not fit.
+ */
+QVariant widgetValue(const QWidget *root, const QString &name, const QVariant &value, QString &error)
+{
+    if (auto combo = root->findChild<QComboBox *>(name))
+    {
+        if (combo->findText(value.toString()) < 0)
+        {
+            error = QObject::tr("%1 is not one of the choices.").arg(value.toString());
+            return {};
+        }
+        return value.toString();
+    }
+    if (auto spin = root->findChild<QDoubleSpinBox *>(name))
+    {
+        bool ok = false;
+        const double number = value.toDouble(&ok);
+        if (!ok || number < spin->minimum() || number > spin->maximum())
+        {
+            error = QObject::tr("Enter a value between %1 and %2.").arg(spin->minimum()).arg(spin->maximum());
+            return {};
+        }
+        return number;
+    }
+    if (auto spin = root->findChild<QSpinBox *>(name))
+    {
+        bool ok = false;
+        const int number = value.toInt(&ok);
+        if (!ok || number < spin->minimum() || number > spin->maximum())
+        {
+            error = QObject::tr("Enter a whole number between %1 and %2.").arg(spin->minimum()).arg(spin->maximum());
+            return {};
+        }
+        return number;
+    }
+    if (root->findChild<QCheckBox *>(name))
+        return value.toBool();
+
+    error = QObject::tr("Unknown setting: %1.").arg(name);
+    return {};
+}
 }
 
 // Capture
@@ -1151,6 +1253,7 @@ bool FocusBridge::follows(const QString &trainName)
     if (!trainName.isEmpty() && !m_KnownTrains.contains(trainName))
     {
         m_KnownTrains.insert(trainName);
+        connectFocusers();
         Q_EMIT trainsChanged();
     }
     // Until the bridge knows the main train, it follows the first train it hears about.
@@ -1196,6 +1299,7 @@ void FocusBridge::setTrain(const QString &train)
     Q_EMIT measurementChanged();
     Q_EMIT curveChanged();
     Q_EMIT stateChanged();
+    Q_EMIT settingsChanged();
 }
 
 void FocusBridge::connectModule(QObject *module)
@@ -1278,6 +1382,7 @@ void FocusBridge::connectModule(QObject *module)
 
     if (!m_Train.isEmpty())
         setState(focus->status(m_Train));
+    connectFocusers();
     const QStringList known = trains();
     m_KnownTrains = QSet<QString>(known.begin(), known.end());
     Q_EMIT stateChanged();
@@ -1342,6 +1447,95 @@ void FocusBridge::abort()
     auto focus = focusModule();
     if (focus && !m_Train.isEmpty())
         focus->abort(m_Train);
+}
+
+void FocusBridge::connectFocusers()
+{
+    auto focus = focusModule();
+    if (focus == nullptr)
+        return;
+    for (int i = 0; i < focus->focuserCount(); ++i)
+    {
+        if (focus->focuser(i))
+            connect(focus->focuser(i).data(), &Ekos::Focus::settingsUpdated, this, &FocusBridge::settingsChanged,
+                    Qt::UniqueConnection);
+    }
+    Q_EMIT settingsChanged();
+}
+
+Ekos::Focus *FocusBridge::currentFocuser() const
+{
+    auto focus = focusModule();
+    if (focus == nullptr || m_Train.isEmpty())
+        return nullptr;
+    for (int i = 0; i < focus->focuserCount(); ++i)
+    {
+        if (focus->focuser(i) && focus->focuser(i)->opticalTrain() == m_Train)
+            return focus->focuser(i).data();
+    }
+    return nullptr;
+}
+
+QVariantList FocusBridge::settings() const
+{
+    QVariantList fields;
+    auto focuser = currentFocuser();
+    if (focuser == nullptr)
+        return fields;
+
+    const QString camera = tr("Frames"), process = tr("Autofocus"), mechanics = tr("Focuser"), options = tr("Options");
+    const QList<std::array<QString, 3>> layout =
+    {
+        {QStringLiteral("focusExposure"), tr("Exposure (s)"), camera},
+        {QStringLiteral("focusBinning"), tr("Binning"), camera},
+        {QStringLiteral("focusISO"), tr("ISO"), camera},
+        {QStringLiteral("focusGain"), tr("Gain"), camera},
+        {QStringLiteral("focusFilter"), tr("Filter"), camera},
+        {QStringLiteral("focusAlgorithm"), tr("Algorithm"), process},
+        {QStringLiteral("focusStarMeasure"), tr("Star measure"), process},
+        {QStringLiteral("focusDetection"), tr("Star detection"), process},
+        {QStringLiteral("focusCurveFit"), tr("Curve fit"), process},
+        {QStringLiteral("focusFramesCount"), tr("Frames per point"), process},
+        {QStringLiteral("focusTolerance"), tr("Tolerance (%)"), process},
+        {QStringLiteral("focusTicks"), tr("Step size"), mechanics},
+        {QStringLiteral("focusNumSteps"), tr("Number of steps"), mechanics},
+        {QStringLiteral("focusOutSteps"), tr("Initial steps out"), mechanics},
+        {QStringLiteral("focusMaxTravel"), tr("Maximum travel"), mechanics},
+        {QStringLiteral("focusBacklash"), tr("Backlash"), mechanics},
+        {QStringLiteral("focusAFOverscan"), tr("Overscan"), mechanics},
+        {QStringLiteral("focusSettleTime"), tr("Settle time (s)"), mechanics},
+        {QStringLiteral("focusAutoStarEnabled"), tr("Pick the star automatically"), options},
+        {QStringLiteral("focusSuspendGuiding"), tr("Suspend guiding while focusing"), options},
+        {QStringLiteral("useFocusDarkFrame"), tr("Subtract a dark frame"), options},
+    };
+    for (const auto &entry : layout)
+    {
+        const QVariantMap field = describeWidget(focuser, entry[0], entry[1], entry[2]);
+        // ISO and gain: only what the camera has.
+        if (!field.isEmpty() && (field.value(QStringLiteral("enabled")).toBool()
+                                 || (entry[0] != QLatin1String("focusISO") && entry[0] != QLatin1String("focusGain"))))
+            fields.append(field);
+    }
+    return fields;
+}
+
+QString FocusBridge::setSetting(const QString &key, const QVariant &value)
+{
+    auto focuser = currentFocuser();
+    if (focuser == nullptr)
+        return tr("Connect a focuser first.");
+    if (busy() || m_AutofocusRunning)
+        return tr("Wait until the focuser is idle.");
+
+    QString error;
+    const QVariant converted = widgetValue(focuser, key, value, error);
+    if (!converted.isValid())
+        return error;
+
+    QVariantMap settings {{key, converted}};
+    focuser->setAllSettings(settings);
+    Q_EMIT settingsChanged();
+    return QString();
 }
 
 ////////////////////////////////////////////////////////////////////////////

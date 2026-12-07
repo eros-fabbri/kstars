@@ -13,6 +13,7 @@ top bar opens it, and closing the interface closes KStars.
 | `EkosQuick::EkosBridge` | `ekosbridge.*` | The `ekos` context property: profiles, INDI and device status, start/stop, connect, log, latest image. |
 | `EkosQuick::*Bridge` | `modulebridges.*` | One per module (mount, capture, align, guide, focus, scheduler). Attached when Ekos creates the module, unavailable when it deletes it. |
 | `EkosQuick::ProfileBridge` | `profilebridge.*` | Reads and saves equipment profiles through the same JSON as the Ekos D-Bus API; lists the INDI driver catalog and the optical trains. |
+| `SettingsForm` | `SettingsForm.qml` | Draws module settings that a bridge describes as fields (kind, value, range, choices) and writes them back through the module's own `setAllSettings()`. |
 | `PreviewImageProvider` | `ekosbridge.*` | Serves the latest frame as `image://ekos/preview/<revision>[/night]`. |
 | QML | `kstars/data/qml/ekosquick/` | Pages and components, bundled in `kstars.qrc`. `Theme` is a singleton with a red night mode. |
 
@@ -33,7 +34,9 @@ properties with change signals. QML never touches Ekos objects directly.
   assistant: the three images (automatic or manual RA rotations), then the remaining error in azimuth and
   altitude with the arrows of Classic Ekos while the knobs are turned, and its settings.
 - **Focus**: autofocus, single frames, manual moves in or out, HFR and temperature, the autofocus curve and
-  the HFR history. A choice of optical train when the profile has more than one focuser.
+  the HFR history. A choice of optical train when the profile has more than one focuser. A Settings tab
+  with the autofocus settings of that train: frames, algorithm, star measure and detection, curve fit,
+  step size, number of steps, travel, backlash, settling, and options.
 - **Guide**: calibrate, guide, dither, stop, RMS and its history.
 - **Scheduler**: the astronomical night with the jobs placed on it and the current time, start, pause, stop,
   load and save `.esl` schedules, the job list with status, altitude, times and frames, a job editor (target

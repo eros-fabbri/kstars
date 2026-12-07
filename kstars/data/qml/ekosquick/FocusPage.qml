@@ -5,13 +5,45 @@
 */
 
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Focusing: autofocus, single frames and manual moves, with the autofocus curve and the HFR history.
-RowLayout {
+// Focusing: autofocus, single frames and manual moves, with the autofocus curve and the HFR history; and the
+// autofocus settings.
+ColumnLayout {
     spacing: Theme.padding
 
     readonly property var focuser: ekos.focus
+
+    RowLayout {
+        spacing: 8
+
+        Repeater {
+            model: [qsTr("Focus"), qsTr("Settings")]
+            delegate: ActionButton {
+                required property string modelData
+                required property int index
+                text: modelData
+                kind: tabs.currentIndex === index ? "primary" : "normal"
+                onClicked: tabs.currentIndex = index
+            }
+        }
+        Text {
+            visible: tabs.currentIndex === 1 && focuser.train !== ""
+            text: qsTr("Optical train: %1").arg(focuser.train)
+            color: Theme.textMuted
+            font.pixelSize: Theme.fontSmall
+            Layout.leftMargin: Theme.spacing
+        }
+    }
+
+    StackLayout {
+        id: tabs
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+    RowLayout {
+        spacing: Theme.padding
 
     ColumnLayout {
         spacing: Theme.padding
@@ -183,5 +215,39 @@ RowLayout {
                 Layout.fillHeight: true
             }
         }
+    }
+    }
+
+    ScrollView {
+        id: settingsView
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            width: settingsView.availableWidth
+            spacing: Theme.padding
+
+            Text {
+                visible: !focuser.available || focuser.settings.length === 0
+                text: qsTr("Connect a focuser to change its autofocus settings.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontNormal
+            }
+            Text {
+                visible: focusSettings.message !== ""
+                text: focusSettings.message
+                color: Theme.danger
+                font.pixelSize: Theme.fontSmall
+                Layout.fillWidth: true
+            }
+            SettingsForm {
+                id: focusSettings
+                fields: focuser.settings
+                target: focuser
+                editable: !focuser.busy && !focuser.autofocusRunning
+                Layout.fillWidth: true
+            }
+        }
+    }
     }
 }

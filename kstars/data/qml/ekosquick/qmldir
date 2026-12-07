@@ -26,6 +26,7 @@ ProgressLine 1.0 ProgressLine.qml
 RmsChart 1.0 RmsChart.qml
 SchedulerPage 1.0 SchedulerPage.qml
 SessionPage 1.0 SessionPage.qml
+SettingsForm 1.0 SettingsForm.qml
 StatusPill 1.0 StatusPill.qml
 TargetEditor 1.0 TargetEditor.qml
 TrainsPanel 1.0 TrainsPanel.qml
