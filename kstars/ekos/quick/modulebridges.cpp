@@ -26,6 +26,7 @@
 #include "skypoint.h"
 
 #include <QCheckBox>
+#include <QDateTimeEdit>
 #include <QWidget>
 #include <QComboBox>
 #include <QDoubleSpinBox>
@@ -37,6 +38,12 @@
 #include <QUrl>
 
 #include <cmath>
+
+namespace
+{
+/** How scheduler job times are exchanged with QML: local time, to the minute. */
+const QString JobTimeFormat = QStringLiteral("yyyy-MM-dd HH:mm");
+}
 
 namespace EkosQuick
 {
@@ -1806,9 +1813,16 @@ QVariantMap SchedulerBridge::jobSettings(int index) const
         {QStringLiteral("guide"), true},
         {QStringLiteral("completion"), QStringLiteral("once")},
         {QStringLiteral("repeats"), 1},
+        {QStringLiteral("startup"), QStringLiteral("asap")},
     };
 
     auto scheduler = this->scheduler();
+    // Times of a new job: those of the Scheduler's editor.
+    if (scheduler)
+    {
+        settings[QStringLiteral("startTime")] = scheduler->startupTimeEdit->dateTime().toString(JobTimeFormat);
+        settings[QStringLiteral("finishTime")] = scheduler->schedulerUntilValue->dateTime().toString(JobTimeFormat);
+    }
     if (scheduler == nullptr || index < 0 || index >= scheduler->moduleState()->jobs().count())
         return settings;
 
@@ -1833,11 +1847,20 @@ QVariantMap SchedulerBridge::jobSettings(int index) const
         case Ekos::FINISH_LOOP:
             settings[QStringLiteral("completion")] = QStringLiteral("loop");
             break;
+        case Ekos::FINISH_AT:
+            settings[QStringLiteral("completion")] = QStringLiteral("until");
+            settings[QStringLiteral("finishTime")] = job->getFinishAtTime().toString(JobTimeFormat);
+            break;
         default:
             settings[QStringLiteral("completion")] = QStringLiteral("once");
             break;
     }
     settings[QStringLiteral("repeats")] = qMax<int>(1, job->getRepeatsRequired());
+    if (job->getFileStartupCondition() == Ekos::START_AT)
+    {
+        settings[QStringLiteral("startup")] = QStringLiteral("at");
+        settings[QStringLiteral("startTime")] = job->getStartupTime().toString(JobTimeFormat);
+    }
     return settings;
 }
 
@@ -1899,9 +1922,39 @@ QString SchedulerBridge::saveJob(int index, const QVariantMap &settings)
     scheduler->schedulerAlignStep->setChecked(settings.value(QStringLiteral("align")).toBool());
     scheduler->schedulerGuideStep->setChecked(settings.value(QStringLiteral("guide")).toBool());
 
-    scheduler->asapConditionR->setChecked(true);
+    // A time as the editor shows it, in the time representation the editor uses.
+    auto parseTime = [](const QString & text, const QDateTimeEdit * edit)
+    {
+        QDateTime time = QDateTime::fromString(text.trimmed(), JobTimeFormat);
+        if (time.isValid())
+            time = QDateTime(time.date(), time.time(), edit->dateTime().timeRepresentation());
+        return time;
+    };
+
+    if (settings.value(QStringLiteral("startup")).toString() == QLatin1String("at"))
+    {
+        const QDateTime start = parseTime(settings.value(QStringLiteral("startTime")).toString(), scheduler->startupTimeEdit);
+        if (!start.isValid())
+            return tr("Write the start time as %1, e.g. %2.").arg(QStringLiteral("YYYY-MM-DD HH:MM"),
+                    scheduler->startupTimeEdit->dateTime().toString(JobTimeFormat));
+        scheduler->startupTimeConditionR->setChecked(true);
+        scheduler->startupTimeEdit->setDateTime(start);
+    }
+    else
+        scheduler->asapConditionR->setChecked(true);
+
     const QString completion = settings.value(QStringLiteral("completion")).toString();
-    if (completion == QLatin1String("repeat"))
+    if (completion == QLatin1String("until"))
+    {
+        const QDateTime finish = parseTime(settings.value(QStringLiteral("finishTime")).toString(),
+                                           scheduler->schedulerUntilValue);
+        if (!finish.isValid())
+            return tr("Write the end time as %1, e.g. %2.").arg(QStringLiteral("YYYY-MM-DD HH:MM"),
+                    scheduler->schedulerUntilValue->dateTime().toString(JobTimeFormat));
+        scheduler->schedulerUntil->setChecked(true);
+        scheduler->schedulerUntilValue->setDateTime(finish);
+    }
+    else if (completion == QLatin1String("repeat"))
     {
         scheduler->schedulerRepeatSequences->setChecked(true);
         scheduler->schedulerRepeatSequencesLimit->setValue(qMax(1, settings.value(QStringLiteral("repeats")).toInt()));

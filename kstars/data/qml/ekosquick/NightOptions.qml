@@ -25,7 +25,7 @@ Card {
     }
 
     GridLayout {
-        columns: 3
+        columns: 2
         columnSpacing: Theme.spacing
         rowSpacing: 6
         enabled: !options.scheduler.running
@@ -33,7 +33,6 @@ Card {
 
         FieldLabel { text: qsTr("Dusk offset (h)") }
         FieldLabel { text: qsTr("Dawn offset (h)") }
-        FieldLabel { text: qsTr("Pre-dawn (min)") }
         InputField {
             id: duskField
             text: String(options.night.duskOffset)
@@ -50,6 +49,7 @@ Card {
             Layout.fillWidth: true
             Layout.preferredWidth: 1
         }
+        FieldLabel { text: qsTr("Stop before dawn (min)"); Layout.columnSpan: 2; Layout.topMargin: 4 }
         InputField {
             id: preDawnField
             text: String(options.night.preDawn)
@@ -57,6 +57,7 @@ Card {
             onEditingFinished: options.setNumber("preDawn", preDawnField)
             Layout.fillWidth: true
             Layout.preferredWidth: 1
+            Layout.columnSpan: 1
         }
     }
 

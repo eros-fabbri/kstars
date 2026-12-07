@@ -41,7 +41,8 @@ properties with change signals. QML never touches Ekos objects directly.
   calibration, the dithering and the internal guider's aggressiveness; options change while guiding too.
 - **Scheduler**: the astronomical night with the jobs placed on it and the current time, start, pause, stop,
   load and save `.esl` schedules, the job list with status, altitude, times and frames, a job editor (target
-  from the catalogs, sequence, minimum altitude, Moon separation, twilight, steps, repeats) and the night
+  from the catalogs, sequence, minimum altitude, Moon separation, twilight, steps, start as soon as possible or at a time, run once, repeat, loop, or loop
+  until a time) and the night
   options (dusk and dawn offsets, pre-dawn margin, startup and shutdown procedures, remembered progress).
 - **Equipment**: profiles (local or remote INDI server, Web Manager, auto connect, guiding, drivers picked
   from the catalog with a search) and, in a second tab, the optical trains of the running profile: add,
@@ -52,7 +53,7 @@ Settings the interface does not have yet are reached through **Classic Ekos** in
 
 ## Next steps
 
-- Scheduler: start conditions other than "as soon as possible" (a time, a culmination offset) and end times.
+- Scheduler: mosaics, and reordering jobs by dragging them.
 - Capture: calibration (flats by ADU, dark library).
 - Solver profiles (StellarSolver options) and guide algorithms other than the default, now only in Classic Ekos.
 - Test on a real night with the OAT, then show the Ekos developers.

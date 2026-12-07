@@ -18,6 +18,7 @@ Card {
     property int editIndex: -1
     property string message
     property var job: scheduler.jobSettings(-1)
+    readonly property var completions: ["once", "repeat", "loop", "until"]
 
     title: editIndex < 0 ? qsTr("New job") : qsTr("Edit %1").arg(job.name)
     available: scheduler.available
@@ -36,8 +37,11 @@ Card {
         focusRow.checked = job.focus
         alignRow.checked = job.align
         guideRow.checked = job.guide
-        completionBox.currentIndex = Math.max(0, ["once", "repeat", "loop"].indexOf(job.completion))
+        completionBox.currentIndex = Math.max(0, completions.indexOf(job.completion))
         repeatsField.text = String(job.repeats)
+        startupBox.currentIndex = job.startup === "at" ? 1 : 0
+        startField.text = job.startTime || ""
+        finishField.text = job.finishTime || ""
     }
 
     function settings() {
@@ -51,8 +55,11 @@ Card {
             focus: focusRow.checked,
             align: alignRow.checked,
             guide: guideRow.checked,
-            completion: ["once", "repeat", "loop"][completionBox.currentIndex],
-            repeats: parseInt(repeatsField.text) || 1
+            completion: completions[completionBox.currentIndex],
+            repeats: parseInt(repeatsField.text) || 1,
+            startup: startupBox.currentIndex === 1 ? "at" : "asap",
+            startTime: startField.text.trim(),
+            finishTime: finishField.text.trim()
         }
     }
 
@@ -125,6 +132,25 @@ Card {
 
         }
 
+        FieldLabel { text: qsTr("Start"); Layout.topMargin: 4 }
+        RowLayout {
+            spacing: Theme.spacing
+            Layout.fillWidth: true
+
+            ChoiceBox {
+                id: startupBox
+                model: [qsTr("As soon as possible"), qsTr("At")]
+                Layout.fillWidth: true
+            }
+            InputField {
+                id: startField
+                visible: startupBox.currentIndex === 1
+                placeholderText: "YYYY-MM-DD HH:MM"
+                inputMask: "9999-99-99 99:99"
+                Layout.preferredWidth: 160
+            }
+        }
+
         FieldLabel { text: qsTr("When done"); Layout.topMargin: 4 }
         RowLayout {
             spacing: Theme.spacing
@@ -132,7 +158,7 @@ Card {
 
             ChoiceBox {
                 id: completionBox
-                model: [qsTr("Run the sequence once"), qsTr("Repeat it"), qsTr("Loop until stopped")]
+                model: [qsTr("Run the sequence once"), qsTr("Repeat it"), qsTr("Loop until stopped"), qsTr("Loop until")]
                 Layout.fillWidth: true
             }
             InputField {
@@ -147,6 +173,13 @@ Card {
                 text: qsTr("times")
                 color: Theme.textMuted
                 font.pixelSize: Theme.fontNormal
+            }
+            InputField {
+                id: finishField
+                visible: completionBox.currentIndex === 3
+                placeholderText: "YYYY-MM-DD HH:MM"
+                inputMask: "9999-99-99 99:99"
+                Layout.preferredWidth: 160
             }
         }
 

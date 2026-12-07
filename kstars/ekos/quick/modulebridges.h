@@ -716,7 +716,8 @@ class SchedulerBridge : public ModuleBridge
         /**
          * A job as a map, for the job editor: name, ra and dec (J2000, as text), sequence (a path),
          * minAltitude (0 for none), moonSeparation (0 for none), twilight, track, focus, align, guide (bools),
-         * completion ("once", "repeat" or "loop") and repeats. A new job has defaults for every value.
+         * completion ("once", "repeat", "loop" or "until") and repeats, startup ("asap" or "at"), startTime and
+         * finishTime (local "yyyy-MM-dd HH:mm", as the Scheduler shows them). A new job has defaults for every value.
          */
         Q_INVOKABLE QVariantMap jobSettings(int index) const;
         /**
