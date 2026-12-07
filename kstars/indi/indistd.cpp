@@ -836,7 +836,9 @@ void GenericDevice::createDeviceInit()
     if (Options::showINDIMessages())
         KStars::Instance()->statusBar()->showMessage(i18n("%1 is online.", m_Name), 0);
 
-    KStars::Instance()->map()->forceUpdateNow();
+    // A device can come online while KStars closes, after the sky map is deleted.
+    if (auto map = KStars::Instance()->map())
+        map->forceUpdateNow();
 }
 
 void GenericDevice::recordReportedTime(const INDI::PropertyText &tvp)

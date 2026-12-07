@@ -24,6 +24,16 @@
 // Qt version calming
 #include <qtendl.h>
 
+namespace
+{
+// INDI updates and timers keep reaching the mount while KStars closes, after the sky map is deleted.
+SkyMap *skyMap()
+{
+    auto ks = KStars::Instance();
+    return ks ? ks->map() : nullptr;
+}
+}
+
 namespace ISD
 {
 
@@ -273,7 +283,8 @@ void Mount::processNumber(INDI::Property prop)
 
         EqCoordPreviousState = nvp->getState();
 
-        KStars::Instance()->map()->update();
+        if (auto map = skyMap())
+            map->update();
     }
     // JM 2022.03.11 Only process HORIZONTAL_COORD if it was the ONLY source of information
     // When a driver both sends EQUATORIAL_COORD and HORIZONTAL_COORD, we should prioritize EQUATORIAL_COORD
@@ -299,7 +310,8 @@ void Mount::processNumber(INDI::Property prop)
         if (! updateCoordinatesTimer.isActive())
             updateCoordinatesTimer.start();
 
-        KStars::Instance()->map()->update();
+        if (auto map = skyMap())
+            map->update();
     }
     else if (nvp->isNameMatch("POLLING_PERIOD"))
     {
@@ -675,18 +687,26 @@ void Mount::find()
     updateJ2000Coordinates(&currentCoords);
     double maxrad = 1000.0 / Options::zoomFactor();
     SkyObject *currentObject = KStarsData::Instance()->skyComposite()->objectNearest(&currentCoords, maxrad);
-    KStars::Instance()->map()->setFocusObject(currentObject);
-    KStars::Instance()->map()->setDestination(currentCoords);
+    if (auto map = skyMap())
+    {
+        map->setFocusObject(currentObject);
+        map->setDestination(currentCoords);
+    }
 }
 void Mount::centerLock()
 {
+    // Called by centerLockTimer, which can still fire while KStars closes.
+    auto map = skyMap();
+    if (map == nullptr)
+        return;
+
     if (Options::isTracking() == false ||
-            currentCoords.angularDistanceTo(KStars::Instance()->map()->focus()).Degrees() > 0.5)
+            currentCoords.angularDistanceTo(map->focus()).Degrees() > 0.5)
     {
         updateJ2000Coordinates(&currentCoords);
-        KStars::Instance()->map()->setDestination(currentCoords);
-        KStars::Instance()->map()->setFocusPoint(&currentCoords);
-        KStars::Instance()->map()->setFocusObject(nullptr);
+        map->setDestination(currentCoords);
+        map->setFocusPoint(&currentCoords);
+        map->setFocusObject(nullptr);
         Options::setIsTracking(true);
     }
     centerLockTimer.start();
@@ -694,7 +714,8 @@ void Mount::centerLock()
 
 void Mount::centerUnlock()
 {
-    KStars::Instance()->map()->stopTracking();
+    if (auto map = skyMap())
+        map->stopTracking();
     centerLockTimer.stop();
 }
 
