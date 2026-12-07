@@ -454,6 +454,7 @@ class AlignBridge : public ModuleBridge
 class GuideBridge : public ModuleBridge
 {
         Q_OBJECT
+        Q_PROPERTY(QVariantList settings READ settings NOTIFY settingsChanged)
         Q_PROPERTY(bool guiding READ guiding NOTIFY stateChanged)
         Q_PROPERTY(bool busy READ busy NOTIFY stateChanged)
         Q_PROPERTY(double rmsRA READ rmsRA NOTIFY rmsChanged)
@@ -486,7 +487,15 @@ class GuideBridge : public ModuleBridge
         Q_INVOKABLE bool dither();
         Q_INVOKABLE bool abort();
 
+        /**
+         * The guiding settings as fields, as FocusBridge::settings(): the guide frames, the calibration, the
+         * dithering and the internal guider. Keys starting with "kcfg_" are KStars options.
+         */
+        QVariantList settings() const;
+        Q_INVOKABLE QString setSetting(const QString &key, const QVariant &value);
+
     Q_SIGNALS:
+        void settingsChanged();
         void stateChanged();
         void rmsChanged();
 

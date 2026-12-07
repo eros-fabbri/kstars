@@ -37,7 +37,8 @@ properties with change signals. QML never touches Ekos objects directly.
   the HFR history. A choice of optical train when the profile has more than one focuser. A Settings tab
   with the autofocus settings of that train: frames, algorithm, star measure and detection, curve fit,
   step size, number of steps, travel, backlash, settling, and options.
-- **Guide**: calibrate, guide, dither, stop, RMS and its history.
+- **Guide**: calibrate, guide, dither, stop, RMS and its history. A Settings tab with the guide frames, the
+  calibration, the dithering and the internal guider's aggressiveness; options change while guiding too.
 - **Scheduler**: the astronomical night with the jobs placed on it and the current time, start, pause, stop,
   load and save `.esl` schedules, the job list with status, altitude, times and frames, a job editor (target
   from the catalogs, sequence, minimum altitude, Moon separation, twilight, steps, repeats) and the night
@@ -53,5 +54,5 @@ Settings the interface does not have yet are reached through **Classic Ekos** in
 
 - Scheduler: start conditions other than "as soon as possible" (a time, a culmination offset) and end times.
 - Capture: calibration (flats by ADU, dark library).
-- Align and guide settings (solver options, guide calibration and algorithm), now only in Classic Ekos.
+- Solver profiles (StellarSolver options) and guide algorithms other than the default, now only in Classic Ekos.
 - Test on a real night with the OAT, then show the Ekos developers.

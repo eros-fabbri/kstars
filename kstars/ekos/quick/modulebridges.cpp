@@ -1160,12 +1160,116 @@ Ekos::Guide *GuideBridge::guideModule() const
     return qobject_cast<Ekos::Guide *>(m_Module.data());
 }
 
+QVariantList GuideBridge::settings() const
+{
+    QVariantList fields;
+    auto guide = guideModule();
+    if (guide == nullptr)
+        return fields;
+
+    const QString frames = tr("Guide frames"), calibration = tr("Calibration"), dither = tr("Dithering"),
+                  internal = tr("Internal guider");
+    const QList<std::array<QString, 3>> layout =
+    {
+        {QStringLiteral("guideExposure"), tr("Exposure (s)"), frames},
+        {QStringLiteral("guideBinning"), tr("Binning"), frames},
+        {QStringLiteral("guideGain"), tr("Gain"), frames},
+        {QStringLiteral("guideDelay"), tr("Delay between frames (s)"), frames},
+        {QStringLiteral("guideSquareSize"), tr("Box size (px)"), frames},
+        {QStringLiteral("guideAutoStar"), tr("Pick the guide star automatically"), frames},
+        {QStringLiteral("guideSubframe"), tr("Subframe around the star"), frames},
+        {QStringLiteral("guideDarkFrame"), tr("Subtract a dark frame"), frames},
+        {QStringLiteral("kcfg_CalibrationPulseDuration"), tr("Pulse (ms)"), calibration},
+        {QStringLiteral("kcfg_AutoModeIterations"), tr("Iterations"), calibration},
+        {QStringLiteral("kcfg_CalibrationMaxMove"), tr("Maximum move (px)"), calibration},
+        {QStringLiteral("kcfg_TwoAxisEnabled"), tr("Calibrate both axes"), calibration},
+        {QStringLiteral("kcfg_GuideCalibrationBacklash"), tr("Remove DEC backlash"), calibration},
+        {QStringLiteral("kcfg_ReuseGuideCalibration"), tr("Reuse the last calibration"), calibration},
+        {QStringLiteral("kcfg_ReverseDecOnPierSideChange"), tr("Reverse DEC after a meridian flip"), calibration},
+        {QStringLiteral("kcfg_DitherEnabled"), tr("Dither while capturing"), dither},
+        {QStringLiteral("kcfg_DitherPixels"), tr("Distance (px)"), dither},
+        {QStringLiteral("kcfg_DitherFrames"), tr("Every this many frames"), dither},
+        {QStringLiteral("kcfg_DitherThreshold"), tr("Settled below (px)"), dither},
+        {QStringLiteral("kcfg_DitherSettle"), tr("Then wait (s)"), dither},
+        {QStringLiteral("kcfg_DitherTimeout"), tr("Give up after (s)"), dither},
+        {QStringLiteral("kcfg_DitherMaxIterations"), tr("Attempts"), dither},
+        {QStringLiteral("kcfg_DitherFailAbortsAutoGuide"), tr("Stop guiding when dithering fails"), dither},
+        {QStringLiteral("kcfg_DitherNoGuiding"), tr("Dither without guiding"), dither},
+        {QStringLiteral("kcfg_RAProportionalGain"), tr("RA aggressiveness"), internal},
+        {QStringLiteral("kcfg_DECProportionalGain"), tr("DEC aggressiveness"), internal},
+        {QStringLiteral("kcfg_RAMinimumPulseArcSec"), tr("RA minimum move (\")"), internal},
+        {QStringLiteral("kcfg_DECMinimumPulseArcSec"), tr("DEC minimum move (\")"), internal},
+        {QStringLiteral("kcfg_RAMaximumPulseArcSec"), tr("RA maximum move (\")"), internal},
+        {QStringLiteral("kcfg_DECMaximumPulseArcSec"), tr("DEC maximum move (\")"), internal},
+    };
+    for (const auto &entry : layout)
+    {
+        QVariantMap field = describeWidget(guide, entry[0], entry[1], entry[2]);
+        if (field.isEmpty())
+            continue;
+        if (entry[0].startsWith(QLatin1String("kcfg_")))
+        {
+            // The options dialog may show stale values: the options are what the guider uses.
+            auto item = Options::self()->findItem(entry[0].mid(5));
+            if (item == nullptr)
+                continue;
+            field[QStringLiteral("value")] = item->property();
+            field[QStringLiteral("enabled")] = true;
+        }
+        else if (entry[0] == QLatin1String("guideGain") && !field.value(QStringLiteral("enabled")).toBool())
+            continue;
+        fields.append(field);
+    }
+    return fields;
+}
+
+QString GuideBridge::setSetting(const QString &key, const QVariant &value)
+{
+    auto guide = guideModule();
+    if (guide == nullptr)
+        return tr("Start Ekos first.");
+    // The guider reads the options each time it uses them, so they can change while guiding, but not while
+    // calibrating; the guide frames only when idle.
+    if (busy())
+        return tr("Wait until the calibration is over.");
+    if (guiding() && !key.startsWith(QLatin1String("kcfg_")))
+        return tr("Stop guiding before changing the guide frames.");
+
+    QString error;
+    const QVariant converted = widgetValue(guide, key, value, error);
+    if (!converted.isValid())
+        return error;
+
+    if (key.startsWith(QLatin1String("kcfg_")))
+    {
+        auto item = Options::self()->findItem(key.mid(5));
+        if (item == nullptr)
+            return tr("Unknown setting: %1.").arg(key);
+        item->setProperty(converted);
+        Options::self()->save();
+        // Keep the options dialog in step.
+        if (auto spin = guide->findChild<QDoubleSpinBox *>(key))
+            spin->setValue(converted.toDouble());
+        else if (auto spin = guide->findChild<QSpinBox *>(key))
+            spin->setValue(converted.toInt());
+        else if (auto check = guide->findChild<QCheckBox *>(key))
+            check->setChecked(converted.toBool());
+    }
+    else
+        guide->setAllSettings({{key, converted}});
+
+    Q_EMIT settingsChanged();
+    return QString();
+}
+
 void GuideBridge::connectModule(QObject *module)
 {
     auto guide = qobject_cast<Ekos::Guide *>(module);
     if (guide == nullptr)
         return;
 
+    connect(guide, &Ekos::Guide::settingsUpdated, this, &GuideBridge::settingsChanged);
+    connect(guide, &Ekos::Guide::newStatus, this, &GuideBridge::settingsChanged);
     connect(guide, &Ekos::Guide::newStatus, this, [this](Ekos::GuideState state)
     {
         setState(state);

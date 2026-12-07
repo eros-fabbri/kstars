@@ -5,13 +5,38 @@
 */
 
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
-// Autoguiding: calibrate, guide, dither and stop, with the RMS error and its recent history.
+// Autoguiding: calibrate, guide, dither and stop, with the RMS error and its recent history; and the guiding,
+// calibration and dithering settings.
 ColumnLayout {
     spacing: Theme.padding
 
     readonly property var guide: ekos.guide
+
+    RowLayout {
+        spacing: 8
+
+        Repeater {
+            model: [qsTr("Guiding"), qsTr("Settings")]
+            delegate: ActionButton {
+                required property string modelData
+                required property int index
+                text: modelData
+                kind: tabs.currentIndex === index ? "primary" : "normal"
+                onClicked: tabs.currentIndex = index
+            }
+        }
+    }
+
+    StackLayout {
+        id: tabs
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+    ColumnLayout {
+        spacing: Theme.padding
 
     Card {
         title: qsTr("Guiding")
@@ -77,5 +102,45 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
         }
+    }
+    }
+
+    ScrollView {
+        id: settingsView
+        clip: true
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            width: settingsView.availableWidth
+            spacing: Theme.padding
+
+            Text {
+                visible: !guide.available || guide.settings.length === 0
+                text: qsTr("Start Ekos with a guide camera to change the guiding settings.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontNormal
+            }
+            Text {
+                visible: guideSettings.message !== ""
+                text: guideSettings.message
+                color: Theme.danger
+                font.pixelSize: Theme.fontSmall
+                Layout.fillWidth: true
+            }
+            SettingsForm {
+                id: guideSettings
+                fields: guide.settings
+                target: guide
+                editable: !guide.busy
+                Layout.fillWidth: true
+            }
+            Text {
+                text: qsTr("With PHD2, its own settings apply instead of Calibration and Internal guider.")
+                color: Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                Layout.fillWidth: true
+            }
+        }
+    }
     }
 }
