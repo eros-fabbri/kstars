@@ -7,6 +7,7 @@
 #include "modulebridges.h"
 
 #include "ekos/align/align.h"
+#include "ekos/align/polaralignmentassistant.h"
 #include "ekos/capture/camera.h"
 #include "ekos/capture/capture.h"
 #include "ekos/capture/sequencejob.h"
@@ -24,11 +25,13 @@
 #include "skyobjects/skyobject.h"
 #include "skypoint.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QFileInfo>
 #include <QJsonObject>
 #include <QSpinBox>
+#include <QTextDocumentFragment>
 #include <QTime>
 #include <QUrl>
 
@@ -677,6 +680,175 @@ void AlignBridge::connectModule(QObject *module)
 
     alignModule->setSolverAction(m_SolverAction);
     setState(alignModule->status());
+
+    if (auto paa = alignModule->polarAlignmentAssistant())
+    {
+        connect(paa, &Ekos::PolarAlignmentAssistant::newPAHStage, this, [this](Ekos::PolarAlignmentAssistant::Stage stage)
+        {
+            if (stage == Ekos::PolarAlignmentAssistant::PAH_FIRST_CAPTURE)
+            {
+                m_PolarError.clear();
+                Q_EMIT polarErrorChanged();
+            }
+            Q_EMIT polarChanged();
+        });
+        connect(paa, &Ekos::PolarAlignmentAssistant::newPAHMessage, this, &AlignBridge::setPolarMessage);
+        connect(paa, &Ekos::PolarAlignmentAssistant::PAHEnabled, this, &AlignBridge::polarChanged);
+        connect(paa, &Ekos::PolarAlignmentAssistant::polarResultUpdated, this,
+                [this](QLineF, double total, double az, double alt)
+        {
+            m_PolarError =
+            {
+                {QStringLiteral("measured"), true},
+                {QStringLiteral("updated"), false},
+                {QStringLiteral("total"), total},
+                {QStringLiteral("azimuth"), az},
+                {QStringLiteral("altitude"), alt},
+            };
+            Q_EMIT polarErrorChanged();
+        });
+        connect(paa, &Ekos::PolarAlignmentAssistant::updatedErrorsChanged, this, [this](double total, double az, double alt)
+        {
+            m_PolarError[QStringLiteral("measured")] = true;
+            m_PolarError[QStringLiteral("updated")] = true;
+            m_PolarError[QStringLiteral("total")] = total;
+            m_PolarError[QStringLiteral("azimuth")] = az;
+            m_PolarError[QStringLiteral("altitude")] = alt;
+            Q_EMIT polarErrorChanged();
+        });
+
+        // Settings changed in Classic Ekos.
+        for (auto combo : paa->findChildren<QComboBox *>())
+            connect(combo, &QComboBox::currentIndexChanged, this, &AlignBridge::polarSettingsChanged);
+        for (auto spin : paa->findChildren<QSpinBox *>())
+            connect(spin, &QSpinBox::valueChanged, this, &AlignBridge::polarSettingsChanged);
+        for (auto spin : paa->findChildren<QDoubleSpinBox *>())
+            connect(spin, &QDoubleSpinBox::valueChanged, this, &AlignBridge::polarSettingsChanged);
+        for (auto check : paa->findChildren<QCheckBox *>())
+            connect(check, &QCheckBox::toggled, this, &AlignBridge::polarSettingsChanged);
+
+        setPolarMessage(paa->getPAHMessage());
+    }
+    Q_EMIT polarChanged();
+    Q_EMIT polarSettingsChanged();
+}
+
+Ekos::PolarAlignmentAssistant *AlignBridge::polar() const
+{
+    auto alignModule = align();
+    return alignModule ? alignModule->polarAlignmentAssistant() : nullptr;
+}
+
+void AlignBridge::setPolarMessage(const QString &message)
+{
+    // The assistant writes rich text for its own labels.
+    m_PolarMessage = QTextDocumentFragment::fromHtml(message).toPlainText().trimmed();
+    Q_EMIT polarChanged();
+}
+
+bool AlignBridge::polarAvailable() const
+{
+    auto paa = polar();
+    return paa && paa->isEnabled();
+}
+
+int AlignBridge::polarStage() const
+{
+    auto paa = polar();
+    return paa ? paa->getPAHStage() : Ekos::PolarAlignmentAssistant::PAH_IDLE;
+}
+
+QString AlignBridge::polarStageText() const
+{
+    auto paa = polar();
+    return paa ? paa->getPAHStageString() : QString();
+}
+
+bool AlignBridge::polarAwaitingRotation() const
+{
+    auto paa = polar();
+    if (paa == nullptr || !paa->pAHManualSlew->isChecked())
+        return false;
+    const auto stage = paa->getPAHStage();
+    return stage == Ekos::PolarAlignmentAssistant::PAH_FIRST_ROTATE
+           || stage == Ekos::PolarAlignmentAssistant::PAH_SECOND_ROTATE;
+}
+
+QVariantMap AlignBridge::polarSettings() const
+{
+    auto paa = polar();
+    if (paa == nullptr)
+        return {};
+
+    QStringList speeds;
+    for (int i = 0; i < paa->pAHMountSpeed->count(); ++i)
+        speeds << paa->pAHMountSpeed->itemText(i);
+
+    return
+    {
+        {QStringLiteral("direction"), paa->pAHDirection->currentIndex() == 1 ? QStringLiteral("east") : QStringLiteral("west")},
+        {QStringLiteral("rotation"), paa->pAHRotation->value()},
+        {QStringLiteral("rotationMin"), paa->pAHRotation->minimum()},
+        {QStringLiteral("rotationMax"), paa->pAHRotation->maximum()},
+        {QStringLiteral("manualSlew"), paa->pAHManualSlew->isChecked()},
+        {QStringLiteral("exposure"), paa->pAHExposure->value()},
+        {QStringLiteral("refreshAlgorithm"), paa->pAHRefreshAlgorithm->currentIndex()},
+        {QStringLiteral("speeds"), speeds},
+        {QStringLiteral("speed"), paa->pAHMountSpeed->currentIndex()},
+    };
+}
+
+bool AlignBridge::startPolarAlignment()
+{
+    auto paa = polar();
+    if (paa == nullptr || !paa->isEnabled() || paa->getPAHStage() != Ekos::PolarAlignmentAssistant::PAH_IDLE)
+        return false;
+    m_PolarError.clear();
+    Q_EMIT polarErrorChanged();
+    paa->startPAHProcess();
+    return true;
+}
+
+void AlignBridge::stopPolarAlignment()
+{
+    if (auto paa = polar())
+        paa->stopPAHProcess();
+}
+
+void AlignBridge::polarRotationDone()
+{
+    if (auto paa = polar())
+        paa->setPAHSlewDone();
+}
+
+void AlignBridge::startPolarRefresh()
+{
+    auto paa = polar();
+    if (paa && paa->getPAHStage() == Ekos::PolarAlignmentAssistant::PAH_STAR_SELECT)
+        paa->startPAHRefreshProcess();
+}
+
+void AlignBridge::setPolarSetting(const QString &key, const QVariant &value)
+{
+    auto paa = polar();
+    // The measurement uses the settings as it goes: change them only before it starts or between refreshes.
+    if (paa == nullptr || (paa->getPAHStage() != Ekos::PolarAlignmentAssistant::PAH_IDLE
+                           && key != QLatin1String("exposure") && key != QLatin1String("refreshAlgorithm")))
+        return;
+
+    if (key == QLatin1String("direction"))
+        paa->pAHDirection->setCurrentIndex(value.toString() == QLatin1String("east") ? 1 : 0);
+    else if (key == QLatin1String("rotation"))
+        paa->pAHRotation->setValue(value.toInt());
+    else if (key == QLatin1String("manualSlew"))
+        paa->pAHManualSlew->setChecked(value.toBool());
+    else if (key == QLatin1String("exposure"))
+        paa->setPAHRefreshDuration(value.toDouble());
+    else if (key == QLatin1String("refreshAlgorithm"))
+        paa->pAHRefreshAlgorithm->setCurrentIndex(qBound(0, value.toInt(), 2));
+    else if (key == QLatin1String("speed"))
+        paa->pAHMountSpeed->setCurrentIndex(value.toInt());
+    Q_EMIT polarSettingsChanged();
 }
 
 void AlignBridge::clear()

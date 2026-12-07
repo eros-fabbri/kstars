@@ -63,6 +63,7 @@
         <file>qml/ekosquick/NavButton.qml</file>
         <file>qml/ekosquick/NightTimeline.qml</file>
         <file>qml/ekosquick/PreviewImage.qml</file>
+        <file>qml/ekosquick/PolarPanel.qml</file>
         <file>qml/ekosquick/ProfileBox.qml</file>
         <file>qml/ekosquick/ProgressLine.qml</file>
         <file>qml/ekosquick/RmsChart.qml</file>

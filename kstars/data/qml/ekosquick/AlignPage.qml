@@ -9,11 +9,35 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import org.kde.kstars.ekosquick
 
-// Plate solving: capture and solve, then sync or slew to the target, and the last solution.
-RowLayout {
+// Plate solving (capture and solve, then sync or slew to the target, and the last solution), and the polar
+// alignment assistant.
+ColumnLayout {
     spacing: Theme.padding
 
     readonly property var align: ekos.align
+
+    RowLayout {
+        spacing: 8
+
+        Repeater {
+            model: [qsTr("Plate solving"), qsTr("Polar alignment")]
+            delegate: ActionButton {
+                required property string modelData
+                required property int index
+                text: modelData
+                kind: tabs.currentIndex === index ? "primary" : "normal"
+                onClicked: tabs.currentIndex = index
+            }
+        }
+    }
+
+    StackLayout {
+        id: tabs
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+
+    RowLayout {
+        spacing: Theme.padding
 
     Card {
         title: qsTr("Latest frame")
@@ -133,5 +157,9 @@ RowLayout {
         }
 
         Item { Layout.fillHeight: true }
+    }
+    }
+
+    PolarPanel {}
     }
 }

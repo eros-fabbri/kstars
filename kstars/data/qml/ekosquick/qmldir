@@ -19,6 +19,7 @@ MountPage 1.0 MountPage.qml
 NavButton 1.0 NavButton.qml
 NightOptions 1.0 NightOptions.qml
 NightTimeline 1.0 NightTimeline.qml
+PolarPanel 1.0 PolarPanel.qml
 PreviewImage 1.0 PreviewImage.qml
 ProfileBox 1.0 ProfileBox.qml
 ProgressLine 1.0 ProgressLine.qml

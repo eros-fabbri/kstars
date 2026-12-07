@@ -22,6 +22,7 @@ class Mount;
 class Capture;
 class Camera;
 class Align;
+class PolarAlignmentAssistant;
 class Guide;
 class FocusModule;
 class Scheduler;
@@ -329,6 +330,28 @@ class AlignBridge : public ModuleBridge
         Q_PROPERTY(QString fieldOfView READ fieldOfView NOTIFY solutionChanged)
         Q_PROPERTY(double targetError READ targetError NOTIFY solutionChanged)
 
+        // Polar alignment assistant.
+        /** False when the assistant cannot run, e.g. the mount is not equatorial. */
+        Q_PROPERTY(bool polarAvailable READ polarAvailable NOTIFY polarChanged)
+        /** PolarAlignmentAssistant::Stage: 0 idle, 1-11 measuring, 12 ready to refresh, 13 refreshing, 14 done. */
+        Q_PROPERTY(int polarStage READ polarStage NOTIFY polarChanged)
+        Q_PROPERTY(QString polarStageText READ polarStageText NOTIFY polarChanged)
+        /** The assistant's instructions, as plain text. */
+        Q_PROPERTY(QString polarMessage READ polarMessage NOTIFY polarChanged)
+        /** True while a manual rotation is awaited: the user turns the RA axis, then calls polarRotationDone(). */
+        Q_PROPERTY(bool polarAwaitingRotation READ polarAwaitingRotation NOTIFY polarChanged)
+        /**
+         * The polar error in degrees: measured (bool), total, azimuth, altitude, and updated (bool), the errors
+         * being those of the refresh when it is true, or of the measurement.
+         */
+        Q_PROPERTY(QVariantMap polarError READ polarError NOTIFY polarErrorChanged)
+        /**
+         * The assistant's settings: direction ("west" or "east"), rotation (degrees) with rotationMin and
+         * rotationMax, manualSlew, exposure (seconds), refreshAlgorithm (0 plate solve, 1 move star, 2 move star
+         * and compute the error), speeds and speed (mount speed index).
+         */
+        Q_PROPERTY(QVariantMap polarSettings READ polarSettings NOTIFY polarSettingsChanged)
+
     public:
         /** What Align does with a solution, as in the Align module (GOTO_SYNC, GOTO_SLEW, GOTO_NOTHING). */
         enum SolverAction
@@ -365,10 +388,35 @@ class AlignBridge : public ModuleBridge
         Q_INVOKABLE bool captureAndSolve();
         Q_INVOKABLE void abort();
 
+        bool polarAvailable() const;
+        int polarStage() const;
+        QString polarStageText() const;
+        QString polarMessage() const
+        {
+            return m_PolarMessage;
+        }
+        bool polarAwaitingRotation() const;
+        QVariantMap polarError() const
+        {
+            return m_PolarError;
+        }
+        QVariantMap polarSettings() const;
+
+        Q_INVOKABLE bool startPolarAlignment();
+        Q_INVOKABLE void stopPolarAlignment();
+        /** The manual rotation of the RA axis is done. */
+        Q_INVOKABLE void polarRotationDone();
+        /** Starts the refresh: capture again and again while the knobs are turned. */
+        Q_INVOKABLE void startPolarRefresh();
+        Q_INVOKABLE void setPolarSetting(const QString &key, const QVariant &value);
+
     Q_SIGNALS:
         void stateChanged();
         void solverActionChanged();
         void solutionChanged();
+        void polarChanged();
+        void polarErrorChanged();
+        void polarSettingsChanged();
 
     protected:
         void connectModule(QObject *module) override;
@@ -378,9 +426,14 @@ class AlignBridge : public ModuleBridge
         Ekos::Align *align() const;
         void setState(int state);
 
+        Ekos::PolarAlignmentAssistant *polar() const;
+        void setPolarMessage(const QString &message);
+
         bool m_Busy {false};
         int m_SolverAction {SlewToTargetAction};
         QVariantMap m_Solution;
+        QString m_PolarMessage;
+        QVariantMap m_PolarError;
 };
 
 /** Exposes the Ekos Guide module: guiding status, RMS error and controls. */
