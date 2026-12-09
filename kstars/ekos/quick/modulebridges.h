@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include "imagebridge.h"
+
 #include <QDateTime>
 #include <QJsonArray>
 #include <QObject>
@@ -538,9 +540,22 @@ class FocusBridge : public ModuleBridge
         Q_PROPERTY(QVariantList curve READ curve NOTIFY curveChanged)
         Q_PROPERTY(QVariantList history READ history NOTIFY measurementChanged)
         Q_PROPERTY(QString lastResult READ lastResult NOTIFY stateChanged)
+        /** The frames of the followed train's focuser, served as "image://ekos/focus/...". */
+        Q_PROPERTY(EkosQuick::ImageBridge *image READ image CONSTANT)
+        /** True while frames are captured in a loop, to focus by hand. */
+        Q_PROPERTY(bool framing READ framing NOTIFY stateChanged)
 
     public:
         explicit FocusBridge(QObject *parent = nullptr);
+
+        ImageBridge *image() const
+        {
+            return m_Image;
+        }
+        bool framing() const
+        {
+            return m_Framing;
+        }
 
         bool busy() const
         {
@@ -596,6 +611,8 @@ class FocusBridge : public ModuleBridge
         Q_INVOKABLE bool focusIn(int steps = 0);
         Q_INVOKABLE bool focusOut(int steps = 0);
         Q_INVOKABLE void abort();
+        /** Captures frames in a loop and measures each one, until abort(). */
+        Q_INVOKABLE bool startFraming();
 
         QVariantList settings() const;
         /** Changes one autofocus setting of the followed train. Returns why it failed, or an empty string. */
@@ -633,6 +650,8 @@ class FocusBridge : public ModuleBridge
         QVariantList m_Curve;
         QVariantList m_History;
         QString m_LastResult;
+        ImageBridge *m_Image {nullptr};
+        bool m_Framing {false};
 };
 
 /** Exposes the Ekos Scheduler: the night's jobs, the astronomical night and the scheduler controls. */

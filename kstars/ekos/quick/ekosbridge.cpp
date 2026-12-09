@@ -23,7 +23,8 @@ namespace EkosQuick
 EkosBridge::EkosBridge(QObject *parent)
     : QObject(parent), m_Mount(new MountBridge(this)), m_Capture(new CaptureBridge(this)),
       m_Align(new AlignBridge(this)), m_Guide(new GuideBridge(this)), m_Focus(new FocusBridge(this)),
-      m_Scheduler(new SchedulerBridge(this)), m_Profiles(new ProfileBridge(this))
+      m_Scheduler(new SchedulerBridge(this)), m_Profiles(new ProfileBridge(this)),
+      m_Preview(new ImageBridge(QStringLiteral("preview"), this))
 {
     connect(m_Profiles, &ProfileBridge::profilesEdited, this, &EkosBridge::profilesChanged);
 
@@ -37,16 +38,7 @@ EkosBridge::EkosBridge(QObject *parent)
     connect(m_Manager, &Ekos::Manager::newModule, this, &EkosBridge::attachModules);
 
     // The summary view shows every image Ekos receives (captures, align and focus frames).
-    if (auto summary = m_Manager->getSummaryPreview())
-    {
-        const auto bumpRevision = [this]()
-        {
-            ++m_PreviewRevision;
-            Q_EMIT previewChanged();
-        };
-        connect(summary, &FITSView::loaded, this, bumpRevision);
-        connect(summary, &FITSView::updated, this, bumpRevision);
-    }
+    m_Preview->setView(m_Manager->getSummaryPreview());
 
     // Ekos may already be running when this interface opens.
     attachModules();
@@ -115,14 +107,13 @@ QStringList EkosBridge::log() const
     return ekos ? ekos->logText() : QStringList();
 }
 
-QImage EkosBridge::previewImage() const
+ImageBridge *EkosBridge::imageSource(const QString &name) const
 {
-    auto ekos = manager();
-    if (ekos == nullptr || m_PreviewRevision == 0)
-        return QImage();
-
-    auto summary = ekos->getSummaryPreview();
-    return summary ? summary->getDisplayImage() : QImage();
+    if (name == m_Preview->name())
+        return m_Preview;
+    if (name == m_Focus->image()->name())
+        return m_Focus->image();
+    return nullptr;
 }
 
 void EkosBridge::start()
@@ -199,10 +190,11 @@ QImage toNightImage(const QImage &image)
 
 QImage PreviewImageProvider::requestImage(const QString &id, QSize *size, const QSize &requestedSize)
 {
-    // id is "<revision>" or "<revision>/night".
+    // id is "<source>/<revision>" or "<source>/<revision>/night".
     const bool night = id.endsWith(QLatin1String("/night"));
+    const auto source = m_Bridge ? m_Bridge->imageSource(id.section(QLatin1Char('/'), 0, 0)) : nullptr;
 
-    QImage image = m_Bridge ? m_Bridge->previewImage() : QImage();
+    QImage image = source ? source->image() : QImage();
     if (image.isNull())
     {
         // QML shows an empty image instead of an error before the first frame.

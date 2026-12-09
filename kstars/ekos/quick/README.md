@@ -14,13 +14,18 @@ top bar opens it, and closing the interface closes KStars.
 | `EkosQuick::*Bridge` | `modulebridges.*` | One per module (mount, capture, align, guide, focus, scheduler). Attached when Ekos creates the module, unavailable when it deletes it. |
 | `EkosQuick::ProfileBridge` | `profilebridge.*` | Reads and saves equipment profiles through the same JSON as the Ekos D-Bus API; lists the INDI driver catalog and the optical trains. |
 | `SettingsForm` | `SettingsForm.qml` | Draws module settings that a bridge describes as fields (kind, value, range, choices) and writes them back through the module's own `setAllSettings()`. |
-| `PreviewImageProvider` | `ekosbridge.*` | Serves the latest frame as `image://ekos/preview/<revision>[/night]`. |
+| `EkosQuick::ImageBridge` | `imagebridge.*` | One Ekos FITS view (every frame, or the focus frames): revision, size, statistics, histogram, stars with their HFR, stretch on or off. |
+| `PreviewImageProvider` | `ekosbridge.*` | Serves the frames as `image://ekos/<source>/<revision>[/night]`. |
 | QML | `kstars/data/qml/ekosquick/` | Pages and components, bundled in `kstars.qrc`. `Theme` is a singleton with a red night mode. |
 
 The bridges only call the public (mostly D-Bus scriptable) API of the modules, and expose plain QML-friendly
 properties with change signals. QML never touches Ekos objects directly.
 
 ## Pages
+
+Every page with a frame uses the same viewer: zoom with the wheel, a pinch or a double click, fit or 100%,
+auto stretch on or off, the stars Ekos finds with their HFR, corners and center side by side to see tilt and
+coma, and the statistics with the histogram.
 
 - **Session**: latest frame, and the state and main controls of mount, capture, guide and align.
 - **Mount**: position, go to an object by name, a move pad (hold a direction) with the mount speeds,
@@ -33,8 +38,8 @@ properties with change signals. QML never touches Ekos objects directly.
   settings (exposure, binning, ISO or gain, filter, accuracy, settling, dark frame), last solution; in a second tab the polar alignment
   assistant: the three images (automatic or manual RA rotations), then the remaining error in azimuth and
   altitude with the arrows of Classic Ekos while the knobs are turned, and its settings.
-- **Focus**: autofocus, single frames, manual moves in or out, HFR and temperature, the autofocus curve and
-  the HFR history. A choice of optical train when the profile has more than one focuser. A Settings tab
+- **Focus**: the focus frame with its stars, autofocus, single frames, a loop of frames to focus by hand while
+  watching the HFR, manual moves in or out, HFR and temperature, the HFR history and the autofocus curve. A choice of optical train when the profile has more than one focuser. A Settings tab
   with the autofocus settings of that train: frames, algorithm, star measure and detection, curve fit,
   step size, number of steps, travel, backlash, settling, and options.
 - **Guide**: calibrate, guide, dither, stop, RMS and its history. A Settings tab with the guide frames, the

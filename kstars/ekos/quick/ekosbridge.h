@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "imagebridge.h"
 #include "modulebridges.h"
 #include "profilebridge.h"
 
@@ -27,8 +28,8 @@ namespace EkosQuick
  *
  * It drives Ekos::Manager without showing its window: profiles, starting and stopping INDI, connecting
  * the devices and the log, plus one bridge for each module (mount, capture, align, guide, focus and
- * scheduler), the profile editor and the
- * revision of the latest captured image, which QML shows from "image://ekos/preview/<revision>".
+ * scheduler), the profile editor and the latest image Ekos received, which QML shows from
+ * "image://ekos/preview/<revision>".
  */
 class EkosBridge : public QObject
 {
@@ -39,7 +40,7 @@ class EkosBridge : public QObject
         Q_PROPERTY(Status ekosStatus READ ekosStatus NOTIFY statusChanged)
         Q_PROPERTY(bool running READ running NOTIFY statusChanged)
         Q_PROPERTY(QStringList log READ log NOTIFY logChanged)
-        Q_PROPERTY(int previewRevision READ previewRevision NOTIFY previewChanged)
+        Q_PROPERTY(EkosQuick::ImageBridge *preview READ preview CONSTANT)
         Q_PROPERTY(EkosQuick::MountBridge *mount READ mount CONSTANT)
         Q_PROPERTY(EkosQuick::CaptureBridge *capture READ capture CONSTANT)
         Q_PROPERTY(EkosQuick::AlignBridge *align READ align CONSTANT)
@@ -72,13 +73,13 @@ class EkosBridge : public QObject
             return ekosStatus() == Success;
         }
         QStringList log() const;
-        /** 0 until Ekos receives its first image. */
-        int previewRevision() const
+        /** Every image Ekos receives: captures, align and focus frames. */
+        ImageBridge *preview() const
         {
-            return m_PreviewRevision;
+            return m_Preview;
         }
-        /** The latest image Ekos received, stretched for display. Null before the first image. */
-        QImage previewImage() const;
+        /** The image source QML names in "image://ekos/<name>/...", or nullptr. */
+        ImageBridge *imageSource(const QString &name) const;
 
         MountBridge *mount() const
         {
@@ -126,7 +127,6 @@ class EkosBridge : public QObject
         void profilesChanged();
         void statusChanged();
         void logChanged();
-        void previewChanged();
 
     private:
         Ekos::Manager *manager() const;
@@ -140,10 +140,10 @@ class EkosBridge : public QObject
         FocusBridge *m_Focus {nullptr};
         SchedulerBridge *m_Scheduler {nullptr};
         ProfileBridge *m_Profiles {nullptr};
-        int m_PreviewRevision {0};
+        ImageBridge *m_Preview {nullptr};
 };
 
-/** Serves the latest Ekos image to QML as "image://ekos/preview/<revision>". */
+/** Serves the Ekos images to QML as "image://ekos/<source>/<revision>[/night]". */
 class PreviewImageProvider : public QQuickImageProvider
 {
     public:

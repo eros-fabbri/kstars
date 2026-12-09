@@ -230,6 +230,7 @@ if (INDI_FOUND)
             # Experimental QML interface
             ekos/quick/ekosbridge.cpp
             ekos/quick/ekosquickwindow.cpp
+            ekos/quick/imagebridge.cpp
             ekos/quick/modulebridges.cpp
             ekos/quick/profilebridge.cpp
             ekos/manager/focusprogresswidget.cpp

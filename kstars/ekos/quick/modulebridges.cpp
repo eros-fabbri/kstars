@@ -19,6 +19,7 @@
 #include "ekos/scheduler/schedulerjob.h"
 #include "ekos/scheduler/schedulermodulestate.h"
 #include "ekos/scheduler/schedulerprocess.h"
+#include "fitsviewer/fitsview.h"
 #include "indi/indimount.h"
 #include "kstarsdata.h"
 #include "Options.h"
@@ -1349,7 +1350,8 @@ namespace
 constexpr int FocusHistoryLength = 120;
 }
 
-FocusBridge::FocusBridge(QObject *parent) : ModuleBridge(parent)
+FocusBridge::FocusBridge(QObject *parent) : ModuleBridge(parent),
+    m_Image(new ImageBridge(QStringLiteral("focus"), this))
 {
 }
 
@@ -1398,6 +1400,7 @@ void FocusBridge::setTrain(const QString &train)
         return;
 
     m_Train = train;
+    m_Image->setView(nullptr);
     m_HFR = 0;
     m_Position = 0;
     m_HasTemperature = false;
@@ -1504,7 +1507,8 @@ void FocusBridge::clear()
 {
     m_Train.clear();
     m_KnownTrains.clear();
-    m_Busy = m_AutofocusRunning = false;
+    m_Busy = m_AutofocusRunning = m_Framing = false;
+    m_Image->setView(nullptr);
     m_HFR = 0;
     m_Position = 0;
     m_HasTemperature = false;
@@ -1523,6 +1527,7 @@ void FocusBridge::setState(int state)
     const auto focusState = static_cast<Ekos::FocusState>(state);
     m_Busy = focusState == Ekos::FOCUS_PROGRESS || focusState == Ekos::FOCUS_FRAMING
              || focusState == Ekos::FOCUS_WAITING || focusState == Ekos::FOCUS_CHANGING_FILTER;
+    m_Framing = focusState == Ekos::FOCUS_FRAMING;
     if (!m_Busy)
         m_AutofocusRunning = false;
     setStatusText(Ekos::getFocusStatusString(focusState));
@@ -1533,6 +1538,15 @@ bool FocusBridge::autoFocus()
 {
     auto focus = focusModule();
     return focus && !m_Train.isEmpty() && focus->start(m_Train);
+}
+
+bool FocusBridge::startFraming()
+{
+    auto focuser = currentFocuser();
+    if (focuser == nullptr || m_Busy)
+        return false;
+    focuser->startFraming();
+    return true;
 }
 
 bool FocusBridge::capture()
@@ -1567,9 +1581,16 @@ void FocusBridge::connectFocusers()
         return;
     for (int i = 0; i < focus->focuserCount(); ++i)
     {
-        if (focus->focuser(i))
-            connect(focus->focuser(i).data(), &Ekos::Focus::settingsUpdated, this, &FocusBridge::settingsChanged,
-                    Qt::UniqueConnection);
+        if (focus->focuser(i).isNull())
+            continue;
+        auto focuser = focus->focuser(i).data();
+        connect(focuser, &Ekos::Focus::settingsUpdated, this, &FocusBridge::settingsChanged, Qt::UniqueConnection);
+        // The view of a focuser is created with its first frame.
+        connect(focuser, &Ekos::Focus::newImage, this, [this, focuser](const QSharedPointer<FITSView> &view)
+        {
+            if (focuser == currentFocuser())
+                m_Image->setView(view.data());
+        }, Qt::UniqueConnection);
     }
     Q_EMIT settingsChanged();
 }
