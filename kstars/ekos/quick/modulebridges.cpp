@@ -1859,7 +1859,7 @@ QVariantMap SchedulerBridge::jobSettings(int index) const
     if (job->getFileStartupCondition() == Ekos::START_AT)
     {
         settings[QStringLiteral("startup")] = QStringLiteral("at");
-        settings[QStringLiteral("startTime")] = job->getStartupTime().toString(JobTimeFormat);
+        settings[QStringLiteral("startTime")] = job->getStartAtTime().toString(JobTimeFormat);
     }
     return settings;
 }
