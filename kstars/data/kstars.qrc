@@ -49,6 +49,7 @@
         <file>qml/ekosquick/CapturePage.qml</file>
         <file>qml/ekosquick/Card.qml</file>
         <file>qml/ekosquick/CheckRow.qml</file>
+        <file>qml/ekosquick/ToggleSwitch.qml</file>
         <file>qml/ekosquick/ChoiceBox.qml</file>
         <file>qml/ekosquick/EquipmentPage.qml</file>
         <file>qml/ekosquick/FieldLabel.qml</file>

@@ -31,3 +31,4 @@ StatusPill 1.0 StatusPill.qml
 TargetEditor 1.0 TargetEditor.qml
 TrainsPanel 1.0 TrainsPanel.qml
 ValueLabel 1.0 ValueLabel.qml
+ToggleSwitch 1.0 ToggleSwitch.qml

@@ -38,7 +38,7 @@ RowLayout {
             Layout.fillWidth: true
         }
     }
-    Switch {
+    ToggleSwitch {
         id: toggle
         onToggled: row.toggled()
     }

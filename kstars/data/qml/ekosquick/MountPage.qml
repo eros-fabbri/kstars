@@ -156,7 +156,7 @@ ColumnLayout {
                         font.pixelSize: Theme.fontNormal
                         Layout.fillWidth: true
                     }
-                    Switch {
+                    ToggleSwitch {
                         id: trackingSwitch
                         checked: mount.tracking
                         enabled: !mount.parked
