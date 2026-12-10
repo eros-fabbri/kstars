@@ -27,7 +27,7 @@ EkosBridge::EkosBridge(QObject *parent)
     : QObject(parent), m_Mount(new MountBridge(this)), m_Capture(new CaptureBridge(this)),
       m_Align(new AlignBridge(this)), m_Guide(new GuideBridge(this)), m_Focus(new FocusBridge(this)),
       m_Scheduler(new SchedulerBridge(this)), m_Profiles(new ProfileBridge(this)),
-      m_Preview(new ImageBridge(QStringLiteral("preview"), this))
+      m_Preview(new ImageBridge(QStringLiteral("preview"), this)), m_Live(new LiveBridge(this))
 {
     connect(m_Profiles, &ProfileBridge::profilesEdited, this, &EkosBridge::profilesChanged);
 
@@ -37,6 +37,8 @@ EkosBridge::EkosBridge(QObject *parent)
 
     connect(m_Manager, &Ekos::Manager::ekosStatusChanged, this, &EkosBridge::statusChanged);
     connect(m_Manager, &Ekos::Manager::indiStatusChanged, this, &EkosBridge::statusChanged);
+    // The capture camera appears when the devices connect.
+    connect(this, &EkosBridge::statusChanged, m_Live, &LiveBridge::refresh);
     connect(this, &EkosBridge::statusChanged, this, [this]()
     {
         const Status indi = indiStatus(), devices = ekosStatus();
@@ -270,9 +272,12 @@ QImage PreviewImageProvider::requestImage(const QString &id, QSize *size, const 
 {
     // id is "<source>/<revision>" or "<source>/<revision>/night".
     const bool night = id.endsWith(QLatin1String("/night"));
-    const auto source = m_Bridge ? m_Bridge->imageSource(id.section(QLatin1Char('/'), 0, 0)) : nullptr;
+    const QString name = id.section(QLatin1Char('/'), 0, 0);
+    const auto source = m_Bridge ? m_Bridge->imageSource(name) : nullptr;
 
     QImage image = source ? source->image() : QImage();
+    if (m_Bridge && name == m_Bridge->live()->name())
+        image = m_Bridge->live()->image();
     if (image.isNull())
     {
         // QML shows an empty image instead of an error before the first frame.

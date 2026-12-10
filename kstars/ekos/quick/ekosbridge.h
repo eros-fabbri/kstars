@@ -7,6 +7,7 @@
 #pragma once
 
 #include "imagebridge.h"
+#include "livebridge.h"
 #include "modulebridges.h"
 #include "profilebridge.h"
 
@@ -42,6 +43,7 @@ class EkosBridge : public QObject
         Q_PROPERTY(bool running READ running NOTIFY statusChanged)
         Q_PROPERTY(QStringList log READ log NOTIFY logChanged)
         Q_PROPERTY(EkosQuick::ImageBridge *preview READ preview CONSTANT)
+        Q_PROPERTY(EkosQuick::LiveBridge *live READ live CONSTANT)
         Q_PROPERTY(EkosQuick::MountBridge *mount READ mount CONSTANT)
         Q_PROPERTY(EkosQuick::CaptureBridge *capture READ capture CONSTANT)
         Q_PROPERTY(EkosQuick::AlignBridge *align READ align CONSTANT)
@@ -83,6 +85,10 @@ class EkosBridge : public QObject
         }
         /** The image source QML names in "image://ekos/<name>/...", or nullptr. */
         ImageBridge *imageSource(const QString &name) const;
+        LiveBridge *live() const
+        {
+            return m_Live;
+        }
 
         MountBridge *mount() const
         {
@@ -154,6 +160,7 @@ class EkosBridge : public QObject
         SchedulerBridge *m_Scheduler {nullptr};
         ProfileBridge *m_Profiles {nullptr};
         ImageBridge *m_Preview {nullptr};
+        LiveBridge *m_Live {nullptr};
         QVariantList m_Alerts;
         int m_NextAlertId {1};
         qint64 m_QuietUntil {0};

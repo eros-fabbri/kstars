@@ -3313,6 +3313,9 @@ void CameraProcess::closeVideoWindow()
 
 void CameraProcess::showVideoFrame(INDI::Property prop, int width, int height)
 {
+    // Ekos Quick shows this stream in its own window.
+    if (activeCamera() && activeCamera()->property("ekosQuickLive").toBool())
+        return;
     if (!getVideoWindow().isNull() && getVideoWindow()->isStreamEnabled())
     {
         getVideoWindow()->setSize(width, height);

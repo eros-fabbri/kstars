@@ -231,6 +231,7 @@ if (INDI_FOUND)
             ekos/quick/ekosbridge.cpp
             ekos/quick/ekosquickwindow.cpp
             ekos/quick/imagebridge.cpp
+            ekos/quick/livebridge.cpp
             ekos/quick/modulebridges.cpp
             ekos/quick/profilebridge.cpp
             ekos/manager/focusprogresswidget.cpp

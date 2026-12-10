@@ -19,7 +19,7 @@ ColumnLayout {
         spacing: 8
 
         Repeater {
-            model: [qsTr("Focus"), qsTr("Settings")]
+            model: [qsTr("Focus"), qsTr("Settings"), qsTr("Live view")]
             delegate: ActionButton {
                 required property string modelData
                 required property int index
@@ -275,5 +275,7 @@ ColumnLayout {
             }
         }
     }
+
+    LiveView {}
     }
 }

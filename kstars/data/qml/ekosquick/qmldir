@@ -36,5 +36,6 @@ ConfirmButton 1.0 ConfirmButton.qml
 StatusBar 1.0 StatusBar.qml
 AlertBanner 1.0 AlertBanner.qml
 AltitudeChart 1.0 AltitudeChart.qml
+LiveView 1.0 LiveView.qml
 Icon 1.0 Icon.qml
 singleton Nav 1.0 Nav.qml
