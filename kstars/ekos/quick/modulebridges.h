@@ -17,6 +17,9 @@
 #include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QSharedPointer>
+
+class FITSView;
 
 namespace Ekos
 {
@@ -646,6 +649,8 @@ class FocusBridge : public ModuleBridge
         Ekos::Focus *currentFocuser() const;
         /** Follows the settings of every focuser, including those added since. */
         void connectFocusers();
+        /** A focuser has a new frame: show it if it is the followed one. */
+        void focusImageReceived(const QSharedPointer<FITSView> &view);
         /** True if an event of trainName concerns the train the bridge follows. */
         bool follows(const QString &trainName);
         void setState(int state);

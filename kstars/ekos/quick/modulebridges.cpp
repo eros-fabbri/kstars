@@ -1555,7 +1555,8 @@ void FocusBridge::setState(int state)
     const auto focusState = static_cast<Ekos::FocusState>(state);
     m_Busy = focusState == Ekos::FOCUS_PROGRESS || focusState == Ekos::FOCUS_FRAMING
              || focusState == Ekos::FOCUS_WAITING || focusState == Ekos::FOCUS_CHANGING_FILTER;
-    m_Framing = focusState == Ekos::FOCUS_FRAMING;
+    // Each frame of the loop reports "in progress": the loop lasts until the focuser is idle again.
+    m_Framing = focusState == Ekos::FOCUS_FRAMING || (m_Framing && m_Busy);
     if (!m_Busy)
         m_AutofocusRunning = false;
     setStatusText(Ekos::getFocusStatusString(focusState));
@@ -1570,12 +1571,21 @@ bool FocusBridge::autoFocus()
     return focus && !m_Train.isEmpty() && focus->start(m_Train);
 }
 
+void FocusBridge::focusImageReceived(const QSharedPointer<FITSView> &view)
+{
+    // Only the frames of the train the page follows.
+    if (sender() == currentFocuser())
+        m_Image->setView(view.data());
+}
+
 bool FocusBridge::startFraming()
 {
     auto focuser = currentFocuser();
     if (focuser == nullptr || m_Busy)
         return false;
     focuser->startFraming();
+    m_Framing = true;
+    Q_EMIT stateChanged();
     return true;
 }
 
@@ -1616,12 +1626,8 @@ void FocusBridge::connectFocusers()
             continue;
         auto focuser = focus->focuser(i).data();
         connect(focuser, &Ekos::Focus::settingsUpdated, this, &FocusBridge::settingsChanged, Qt::UniqueConnection);
-        // The view of a focuser is created with its first frame.
-        connect(focuser, &Ekos::Focus::newImage, this, [this, focuser](const QSharedPointer<FITSView> &view)
-        {
-            if (focuser == currentFocuser())
-                m_Image->setView(view.data());
-        }, Qt::UniqueConnection);
+        // Unique connections need a member function, not a lambda.
+        connect(focuser, &Ekos::Focus::newImage, this, &FocusBridge::focusImageReceived, Qt::UniqueConnection);
     }
     Q_EMIT settingsChanged();
 }
