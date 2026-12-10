@@ -212,10 +212,10 @@ Rectangle {
         property bool checked: false
         property bool busy: false
         signal clicked()
-        implicitWidth: label.implicitWidth + 20
-        implicitHeight: 30
-        radius: 6
-        color: checked ? Theme.accent : Qt.rgba(0, 0, 0, 0.65)
+        implicitWidth: label.implicitWidth + 16
+        implicitHeight: 26
+        radius: Theme.controlRadius
+        color: Qt.rgba(0, 0, 0, 0.7)
         border.width: 1
         border.color: checked ? Theme.accent : Theme.border
 
@@ -223,7 +223,7 @@ Rectangle {
             id: label
             anchors.centerIn: parent
             text: chip.busy ? "…" : chip.text
-            color: chip.checked ? Theme.onAccent : Theme.text
+            color: chip.checked ? Theme.accent : Theme.textMuted
             font.pixelSize: Theme.fontSmall
         }
         TapHandler {

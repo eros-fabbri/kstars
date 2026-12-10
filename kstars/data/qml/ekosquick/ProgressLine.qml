@@ -12,8 +12,8 @@ Rectangle {
 
     property real value: 0
 
-    implicitHeight: 6
-    radius: height / 2
+    implicitHeight: 3
+    radius: 0
     color: Theme.surfaceRaised
 
     Rectangle {

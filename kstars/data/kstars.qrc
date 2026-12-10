@@ -51,6 +51,7 @@
         <file>qml/ekosquick/CheckRow.qml</file>
         <file>qml/ekosquick/Nav.qml</file>
         <file>qml/ekosquick/AltitudeChart.qml</file>
+        <file>qml/ekosquick/Icon.qml</file>
         <file>qml/ekosquick/StatusBar.qml</file>
         <file>qml/ekosquick/AlertBanner.qml</file>
         <file>qml/ekosquick/ConfirmButton.qml</file>

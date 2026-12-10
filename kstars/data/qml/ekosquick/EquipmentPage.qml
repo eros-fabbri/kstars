@@ -286,9 +286,9 @@ ColumnLayout {
                         delegate: Rectangle {
                             id: chip
                             required property string modelData
-                            height: 32
+                            height: 28
                             width: chipRow.implicitWidth + 20
-                            radius: 16
+                            radius: Theme.controlRadius
                             color: Theme.surfaceRaised
                             border.color: Theme.border
 

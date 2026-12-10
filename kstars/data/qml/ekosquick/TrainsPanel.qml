@@ -86,7 +86,7 @@ RowLayout {
                         text: trainEntry.modelData.name
                         color: Theme.text
                         font.pixelSize: Theme.fontNormal
-                        font.bold: true
+                        font.weight: Font.DemiBold
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         Layout.leftMargin: 8

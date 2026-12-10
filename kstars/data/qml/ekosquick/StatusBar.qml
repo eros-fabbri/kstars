@@ -38,7 +38,7 @@ Rectangle {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 3
-            radius: 6
+            radius: Theme.controlRadius
             color: hover.hovered ? Theme.surfaceRaised : "transparent"
         }
         Row {
@@ -56,7 +56,7 @@ Rectangle {
                 text: part.value
                 color: part.valueColor
                 font.pixelSize: Theme.fontSmall
-                font.family: Theme.monoFont
+                font.features: Theme.tabular
                 anchors.verticalCenter: parent.verticalCenter
             }
             Rectangle {

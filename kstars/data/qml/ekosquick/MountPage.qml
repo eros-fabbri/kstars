@@ -34,7 +34,7 @@ ColumnLayout {
             text: padButton.text
             color: padButton.pressed ? Theme.background : Theme.text
             font.pixelSize: Theme.fontLarge
-            font.bold: true
+            font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }

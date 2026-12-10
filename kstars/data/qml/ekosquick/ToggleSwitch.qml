@@ -12,24 +12,24 @@ Switch {
     id: control
 
     padding: 0
-    implicitWidth: 44
-    implicitHeight: 24
+    implicitWidth: 36
+    implicitHeight: 20
 
     indicator: Rectangle {
         x: control.leftPadding
         y: (control.height - height) / 2
-        implicitWidth: 44
-        implicitHeight: 24
-        radius: height / 2
+        implicitWidth: 36
+        implicitHeight: 20
+        radius: Theme.controlRadius
         color: control.checked ? Theme.accent : Theme.surfaceRaised
         border.width: 1
         border.color: control.checked ? Theme.accent : Theme.border
         opacity: control.enabled ? 1.0 : 0.4
 
         Rectangle {
-            width: 18
-            height: 18
-            radius: 9
+            width: 14
+            height: 14
+            radius: 2
             y: 3
             x: control.checked ? parent.width - width - 3 : 3
             color: control.checked ? Theme.onAccent : Theme.textMuted

@@ -66,15 +66,15 @@ ApplicationWindow {
     }
 
     readonly property var pages: [
-        { name: qsTr("Session"), symbol: "◎", source: "" },
-        { name: qsTr("Mount"), symbol: "⌖", source: "mount" },
-        { name: qsTr("Capture"), symbol: "◉", source: "capture" },
-        { name: qsTr("Focus"), symbol: "◐", source: "focus" },
-        { name: qsTr("Align"), symbol: "✦", source: "align" },
-        { name: qsTr("Guide"), symbol: "⊕", source: "guide" },
-        { name: qsTr("Scheduler"), symbol: "☷", source: "scheduler" },
-        { name: qsTr("Equipment"), symbol: "⚙", source: "equipment" },
-        { name: qsTr("Log"), symbol: "≡", source: "" }
+        { name: qsTr("Session"), icon: "session", source: "" },
+        { name: qsTr("Mount"), icon: "mount", source: "mount" },
+        { name: qsTr("Capture"), icon: "capture", source: "capture" },
+        { name: qsTr("Focus"), icon: "focus", source: "focus" },
+        { name: qsTr("Align"), icon: "align", source: "align" },
+        { name: qsTr("Guide"), icon: "guide", source: "guide" },
+        { name: qsTr("Scheduler"), icon: "scheduler", source: "scheduler" },
+        { name: qsTr("Equipment"), icon: "equipment", source: "equipment" },
+        { name: qsTr("Log"), icon: "log", source: "" }
     ]
     // The alert sources the user has not dismissed yet.
     readonly property var alertSources: Array.from(ekos.alerts).map(a => a.source)
@@ -109,7 +109,7 @@ ApplicationWindow {
         // Navigation rail
         Rectangle {
             Layout.fillHeight: true
-            Layout.preferredWidth: 100
+            Layout.preferredWidth: 156
             color: Theme.surface
 
             Rectangle {
@@ -126,12 +126,11 @@ ApplicationWindow {
                 spacing: 6
 
                 Text {
-                    text: "EKOS"
-                    color: Theme.accent
+                    text: "Ekos"
+                    color: Theme.text
                     font.pixelSize: Theme.fontLarge
-                    font.bold: true
-                    font.letterSpacing: 3
-                    Layout.alignment: Qt.AlignHCenter
+                    font.weight: Font.DemiBold
+                    Layout.leftMargin: Theme.padding
                     Layout.bottomMargin: Theme.spacing
                 }
 
@@ -139,7 +138,7 @@ ApplicationWindow {
                 ListView {
                     id: navList
                     model: window.pages
-                    spacing: 4
+                    spacing: 1
                     clip: true
                     interactive: contentHeight > height
                     boundsBehavior: Flickable.StopAtBounds
@@ -154,9 +153,9 @@ ApplicationWindow {
 
                         NavButton {
                             id: navButton
-                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: parent.width
                             text: parent.modelData.name
-                            symbol: parent.modelData.symbol
+                            iconName: parent.modelData.icon
                             active: window.currentPage === parent.index
                             alert: parent.modelData.source !== "" && window.alertSources.indexOf(parent.modelData.source) >= 0
                             onClicked: window.currentPage = parent.index
@@ -171,46 +170,45 @@ ApplicationWindow {
                     to: 1
                     value: Theme.brightness
                     onMoved: Theme.brightness = value
-                    Layout.preferredWidth: 76
-                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
+                    Layout.leftMargin: Theme.padding - 6
+                    Layout.rightMargin: Theme.padding - 6
 
                     background: Rectangle {
                         x: brightnessSlider.leftPadding
                         y: brightnessSlider.topPadding + brightnessSlider.availableHeight / 2 - height / 2
                         width: brightnessSlider.availableWidth
-                        height: 4
-                        radius: 2
-                        color: Theme.surfaceRaised
+                        height: 2
+                        color: Theme.border
 
                         Rectangle {
                             width: brightnessSlider.visualPosition * parent.width
                             height: parent.height
-                            radius: 2
-                            color: Theme.accent
+                            color: Theme.textMuted
                         }
                     }
                     handle: Rectangle {
                         x: brightnessSlider.leftPadding + brightnessSlider.visualPosition * (brightnessSlider.availableWidth - width)
                         y: brightnessSlider.topPadding + brightnessSlider.availableHeight / 2 - height / 2
-                        width: 16
-                        height: 16
-                        radius: 8
+                        width: 6
+                        height: 14
+                        radius: 1
                         color: Theme.text
                     }
                 }
                 Text {
                     text: qsTr("Brightness %1%").arg(Math.round(Theme.brightness * 100))
                     color: Theme.textMuted
-                    font.pixelSize: Theme.fontSmall - 1
-                    Layout.alignment: Qt.AlignHCenter
+                    font.pixelSize: Theme.fontSmall
+                    Layout.leftMargin: Theme.padding
                 }
 
                 NavButton {
                     text: Theme.nightMode ? qsTr("Day") : qsTr("Night")
-                    symbol: Theme.nightMode ? "☀" : "☾"
+                    iconName: Theme.nightMode ? "day" : "night"
                     active: Theme.nightMode
                     onClicked: Theme.nightMode = !Theme.nightMode
-                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillWidth: true
                 }
             }
         }
@@ -223,7 +221,7 @@ ApplicationWindow {
             // Top bar: profile, INDI and Ekos status, start and connect.
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 64
+                Layout.preferredHeight: 52
                 color: Theme.background
 
                 Rectangle {
@@ -242,8 +240,8 @@ ApplicationWindow {
                     Text {
                         text: window.pages[window.currentPage].name
                         color: Theme.text
-                        font.pixelSize: Theme.fontLarge + 4
-                        font.bold: true
+                        font.pixelSize: Theme.fontLarge + 2
+                        font.weight: Font.DemiBold
                     }
 
                     Item { Layout.fillWidth: true }

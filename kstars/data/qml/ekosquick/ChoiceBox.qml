@@ -11,11 +11,11 @@ import QtQuick.Controls.Basic
 ComboBox {
     id: box
 
-    implicitHeight: 40
+    implicitHeight: Theme.controlHeight
     font.pixelSize: Theme.fontNormal
 
     contentItem: Text {
-        leftPadding: 14
+        leftPadding: 10
         rightPadding: box.indicator.width + 8
         text: box.displayText
         font: box.font
@@ -33,8 +33,8 @@ ComboBox {
     }
 
     background: Rectangle {
-        radius: Theme.radius - 2
-        color: Theme.surfaceRaised
+        radius: Theme.controlRadius
+        color: Theme.background
         border.color: box.activeFocus ? Theme.accent : Theme.border
         opacity: box.enabled ? 1.0 : 0.5
     }
@@ -61,6 +61,6 @@ ComboBox {
     popup.background: Rectangle {
         color: Theme.surface
         border.color: Theme.border
-        radius: Theme.radius - 2
+        radius: Theme.controlRadius
     }
 }

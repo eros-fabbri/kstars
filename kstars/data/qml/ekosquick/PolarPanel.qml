@@ -101,7 +101,7 @@ RowLayout {
                 Text {
                     text: panel.error.measured ? panel.dms(panel.error.total).substring(1) : "—"
                     color: panel.error.measured ? panel.errorColor(panel.error.total) : Theme.textMuted
-                    font.family: Theme.monoFont
+                    font.features: Theme.tabular
                     font.pixelSize: 44
                     Layout.alignment: Qt.AlignHCenter
                 }
@@ -161,7 +161,7 @@ RowLayout {
                                 Text {
                                     text: panel.error.measured ? panel.dms(axis.value) : "—"
                                     color: Theme.text
-                                    font.family: Theme.monoFont
+                                    font.features: Theme.tabular
                                     font.pixelSize: Theme.fontLarge
                                 }
                             }

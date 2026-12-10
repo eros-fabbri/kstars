@@ -21,14 +21,13 @@ ColumnLayout {
         text: valueLabel.caption
         color: Theme.textMuted
         font.pixelSize: Theme.fontSmall
-        font.capitalization: Font.AllUppercase
-        font.letterSpacing: 0.8
     }
     Text {
         text: valueLabel.value !== "" ? valueLabel.value : "—"
         color: Theme.text
-        font.family: Theme.monoFont
-        font.pixelSize: valueLabel.large ? Theme.fontHuge : Theme.fontLarge
+        font.features: Theme.tabular
+        font.weight: valueLabel.large ? Font.Light : Font.Normal
+        font.pixelSize: valueLabel.large ? Theme.fontHuge : Theme.fontLarge + 1
         elide: Text.ElideRight
         Layout.fillWidth: true
     }

@@ -10,6 +10,4 @@ import QtQuick
 Text {
     color: Theme.textMuted
     font.pixelSize: Theme.fontSmall
-    font.capitalization: Font.AllUppercase
-    font.letterSpacing: 0.8
 }

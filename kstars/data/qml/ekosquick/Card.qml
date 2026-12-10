@@ -39,7 +39,7 @@ Rectangle {
                 text: card.title
                 color: Theme.text
                 font.pixelSize: Theme.fontLarge
-                font.bold: true
+                font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -47,8 +47,17 @@ Rectangle {
                 text: card.status
                 visible: card.available && card.status !== ""
                 color: card.statusColor
-                font.pixelSize: Theme.fontNormal
+                font.pixelSize: Theme.fontSmall
             }
+        }
+        // A hairline under the title, as on a printed form.
+        Rectangle {
+            visible: card.title !== ""
+            color: Theme.border
+            Layout.fillWidth: true
+            Layout.preferredHeight: 1
+            Layout.leftMargin: -Theme.padding
+            Layout.rightMargin: -Theme.padding
         }
 
         ColumnLayout {

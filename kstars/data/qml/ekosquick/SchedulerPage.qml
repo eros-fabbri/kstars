@@ -184,7 +184,7 @@ ColumnLayout {
                             text: jobRow.modelData.name
                             color: Theme.text
                             font.pixelSize: Theme.fontNormal
-                            font.bold: true
+                            font.weight: Font.DemiBold
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -207,14 +207,14 @@ ColumnLayout {
                     Text {
                         text: jobRow.modelData.altitude.toFixed(0) + "°"
                         color: jobRow.modelData.altitude < jobRow.modelData.minAltitude ? Theme.warning : Theme.text
-                        font.family: Theme.monoFont
+                        font.features: Theme.tabular
                         font.pixelSize: Theme.fontNormal
                         Layout.preferredWidth: 50
                     }
                     Text {
                         text: jobRow.modelData.startup || "—"
                         color: Theme.text
-                        font.family: Theme.monoFont
+                        font.features: Theme.tabular
                         font.pixelSize: Theme.fontNormal
                         elide: Text.ElideRight
                         Layout.preferredWidth: 64
@@ -222,7 +222,7 @@ ColumnLayout {
                     Text {
                         text: jobRow.modelData.end || "—"
                         color: Theme.text
-                        font.family: Theme.monoFont
+                        font.features: Theme.tabular
                         font.pixelSize: Theme.fontNormal
                         elide: Text.ElideRight
                         Layout.preferredWidth: 64
@@ -236,7 +236,7 @@ ColumnLayout {
                         Text {
                             text: jobRow.modelData.frames
                             color: Theme.text
-                            font.family: Theme.monoFont
+                            font.features: Theme.tabular
                             font.pixelSize: Theme.fontSmall
                         }
                         ProgressLine {

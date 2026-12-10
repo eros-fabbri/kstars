@@ -16,13 +16,13 @@ TextField {
     selectionColor: Theme.accent
     selectedTextColor: Theme.onAccent
     font.pixelSize: Theme.fontNormal
-    implicitHeight: 40
-    leftPadding: 12
-    rightPadding: 12
+    implicitHeight: Theme.controlHeight
+    leftPadding: 10
+    rightPadding: 10
 
     background: Rectangle {
-        radius: Theme.radius - 2
-        color: Theme.surfaceRaised
+        radius: Theme.controlRadius
+        color: Theme.background
         border.color: field.activeFocus ? Theme.accent : Theme.border
         opacity: field.enabled ? 1.0 : 0.5
     }

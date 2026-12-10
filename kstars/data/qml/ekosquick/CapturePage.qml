@@ -89,7 +89,7 @@ RowLayout {
                             text: [jobRow.modelData.type, jobRow.modelData.filter].filter(t => t).join(" · ")
                             color: Theme.text
                             font.pixelSize: Theme.fontNormal
-                            font.bold: true
+                            font.weight: Font.DemiBold
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
@@ -99,13 +99,13 @@ RowLayout {
                                      : jobRow.modelData.gain >= 0 ? "  G " + jobRow.modelData.gain : "")
                                   + (jobRow.modelData.binning > 1 ? "  " + jobRow.modelData.binning + "×" + jobRow.modelData.binning : "")
                             color: Theme.text
-                            font.family: Theme.monoFont
+                            font.features: Theme.tabular
                             font.pixelSize: Theme.fontSmall
                         }
                         Text {
                             text: jobRow.modelData.completed + "/" + jobRow.modelData.count
                             color: page.jobColor(jobRow.modelData.state)
-                            font.family: Theme.monoFont
+                            font.features: Theme.tabular
                             font.pixelSize: Theme.fontSmall
                             horizontalAlignment: Text.AlignRight
                             Layout.preferredWidth: 60

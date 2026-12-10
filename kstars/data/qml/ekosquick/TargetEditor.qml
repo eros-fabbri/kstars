@@ -98,7 +98,7 @@ Card {
             visible: editor.editIndex >= 0 && editor.job.ra !== ""
             text: qsTr("RA %1 · Dec %2").arg(editor.job.ra).arg(editor.job.dec)
             color: Theme.textMuted
-            font.family: Theme.monoFont
+            font.features: Theme.tabular
             font.pixelSize: Theme.fontSmall
         }
 

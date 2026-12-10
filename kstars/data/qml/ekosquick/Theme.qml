@@ -14,25 +14,31 @@ QtObject {
     // How bright the whole interface is, 0.15 to 1; lower it at the telescope to keep dark adaptation.
     property real brightness: 1.0
 
-    readonly property color background: nightMode ? "#0a0000" : "#0e1116"
-    readonly property color surface: nightMode ? "#140303" : "#161b22"
-    readonly property color surfaceRaised: nightMode ? "#1e0505" : "#1f2630"
-    readonly property color border: nightMode ? "#3a0a0a" : "#2a323d"
-    readonly property color text: nightMode ? "#e04040" : "#e6edf3"
-    readonly property color textMuted: nightMode ? "#902828" : "#8b97a6"
-    readonly property color accent: nightMode ? "#ff3030" : "#4c8dff"
-    readonly property color success: nightMode ? "#c03030" : "#3fb950"
-    readonly property color warning: nightMode ? "#d04040" : "#d29922"
-    readonly property color danger: nightMode ? "#ff2020" : "#f85149"
-    readonly property color onAccent: nightMode ? "#0a0000" : "#ffffff"
+    // Graphite with an amber accent, like an instrument panel; at night every color is a red.
+    readonly property color background: nightMode ? "#080000" : "#101112"
+    readonly property color surface: nightMode ? "#0e0101" : "#151618"
+    readonly property color surfaceRaised: nightMode ? "#170303" : "#1d1e21"
+    readonly property color border: nightMode ? "#2a0707" : "#2a2b2f"
+    readonly property color text: nightMode ? "#d83a30" : "#dcd8d0"
+    readonly property color textMuted: nightMode ? "#7a2219" : "#8c8981"
+    readonly property color accent: nightMode ? "#e8392c" : "#d4a24c"
+    readonly property color success: nightMode ? "#b8342a" : "#93b678"
+    readonly property color warning: nightMode ? "#cc3a2e" : "#e0913f"
+    readonly property color danger: nightMode ? "#ff3b2f" : "#d65a4a"
+    readonly property color onAccent: nightMode ? "#080000" : "#17140f"
 
-    readonly property int radius: 10
-    readonly property int spacing: 12
-    readonly property int padding: 16
+    // Panels and controls are nearly square.
+    readonly property int radius: 4
+    readonly property int controlRadius: 3
+    readonly property int spacing: 10
+    readonly property int padding: 14
+    readonly property int controlHeight: 32
 
     readonly property int fontSmall: 12
-    readonly property int fontNormal: 14
-    readonly property int fontLarge: 18
-    readonly property int fontHuge: 28
+    readonly property int fontNormal: 13
+    readonly property int fontLarge: 15
+    readonly property int fontHuge: 26
+    // Figures of equal width in the system font, so numbers do not jump as they change.
+    readonly property var tabular: ({ "tnum": 1 })
     readonly property string monoFont: "Menlo"
 }

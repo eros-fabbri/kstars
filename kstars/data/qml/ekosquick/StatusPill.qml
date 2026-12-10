@@ -20,22 +20,20 @@ Rectangle {
                                       : status === EkosBridge.Error ? Theme.danger
                                       : Theme.textMuted
 
-    implicitHeight: 30
-    implicitWidth: row.implicitWidth + 24
-    radius: height / 2
-    color: Theme.surfaceRaised
-    border.color: Theme.border
+    implicitHeight: Theme.controlHeight
+    implicitWidth: row.implicitWidth + 8
+    color: "transparent"
 
     RowLayout {
         id: row
         anchors.centerIn: parent
-        spacing: 8
+        spacing: 6
 
         Rectangle {
             id: dot
-            implicitWidth: 9
-            implicitHeight: 9
-            radius: 4.5
+            implicitWidth: 7
+            implicitHeight: 7
+            radius: 3.5
             color: pill.dotColor
 
             // Blinks while the status is pending.
@@ -49,7 +47,7 @@ Rectangle {
         }
         Text {
             text: pill.label
-            color: Theme.text
+            color: Theme.textMuted
             font.pixelSize: Theme.fontSmall
         }
     }

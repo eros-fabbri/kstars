@@ -7,61 +7,60 @@
 import QtQuick
 import QtQuick.Controls.Basic
 
-// An entry of the navigation rail. "symbol" is a short glyph shown above the label.
+// An entry of the navigation rail: a line icon and the page name on one row.
 AbstractButton {
     id: nav
 
-    property string symbol
+    property string iconName
     property bool active: false
     // Something went wrong on this page and the user has not dismissed it.
     property bool alert: false
 
-    implicitWidth: 84
-    implicitHeight: 62
+    implicitWidth: 156
+    implicitHeight: 36
     hoverEnabled: true
 
     background: Rectangle {
-        radius: Theme.radius
-        color: nav.active ? Theme.surfaceRaised : (nav.hovered ? Theme.surface : "transparent")
-        border.color: nav.active ? Theme.border : "transparent"
+        color: nav.active ? Theme.surfaceRaised : (nav.hovered ? Qt.rgba(Theme.surfaceRaised.r, Theme.surfaceRaised.g, Theme.surfaceRaised.b, 0.5) : "transparent")
 
         Rectangle {
             visible: nav.active
-            width: 3
-            height: parent.height * 0.5
-            radius: 1.5
+            width: 2
+            height: parent.height
             color: Theme.accent
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
         }
     }
 
-    Rectangle {
-        visible: nav.alert
-        width: 10
-        height: 10
-        radius: 5
-        color: Theme.danger
-        border.color: Theme.surface
-        border.width: 2
-        x: parent.width - width - 14
-        y: 8
-    }
-
-    contentItem: Column {
-        spacing: 4
-
-        Text {
-            text: nav.symbol
+    contentItem: Item {
+        Icon {
+            id: glyph
+            name: nav.iconName
             color: nav.active ? Theme.accent : Theme.textMuted
-            font.pixelSize: 20
-            anchors.horizontalCenter: parent.horizontalCenter
+            width: 18
+            height: 18
+            x: Theme.padding
+            anchors.verticalCenter: parent.verticalCenter
         }
         Text {
             text: nav.text
             color: nav.active ? Theme.text : Theme.textMuted
-            font.pixelSize: Theme.fontSmall
-            anchors.horizontalCenter: parent.horizontalCenter
+            font.pixelSize: Theme.fontNormal
+            anchors.left: glyph.right
+            anchors.leftMargin: 10
+            anchors.right: marker.left
+            anchors.verticalCenter: parent.verticalCenter
+            elide: Text.ElideRight
+        }
+        Rectangle {
+            id: marker
+            visible: nav.alert
+            width: 7
+            height: 7
+            radius: 3.5
+            color: Theme.danger
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.padding
+            anchors.verticalCenter: parent.verticalCenter
         }
     }
 }
