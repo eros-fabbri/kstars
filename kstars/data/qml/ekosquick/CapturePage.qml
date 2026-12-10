@@ -252,6 +252,56 @@ RowLayout {
             }
         }
 
+        // Test frames with the settings of the job form below, as the Preview and Loop buttons of Classic Ekos.
+        Card {
+            id: previewCard
+            title: qsTr("Preview")
+            status: capture.looping ? qsTr("Looping") : capture.previewing ? qsTr("Exposing") : ""
+            statusColor: Theme.success
+            available: capture.available
+            Layout.fillWidth: true
+
+            property string message
+
+            function run(loop) {
+                const error = loop ? capture.startLoop(jobEditor.settings()) : capture.preview(jobEditor.settings())
+                message = error || ""
+            }
+
+            RowLayout {
+                spacing: Theme.spacing
+                Layout.fillWidth: true
+
+                ActionButton {
+                    text: qsTr("Preview")
+                    kind: "primary"
+                    enabled: !capture.running && !capture.paused
+                    onClicked: previewCard.run(false)
+                    Layout.fillWidth: true
+                }
+                ActionButton {
+                    text: qsTr("Loop")
+                    enabled: !capture.running && !capture.paused
+                    onClicked: previewCard.run(true)
+                    Layout.fillWidth: true
+                }
+                ActionButton {
+                    text: qsTr("Stop")
+                    enabled: capture.previewing
+                    onClicked: capture.stopPreview()
+                    Layout.fillWidth: true
+                }
+            }
+            Text {
+                text: previewCard.message !== "" ? previewCard.message
+                      : qsTr("One frame, or frames until Stop, with the type, exposure, filter, binning and ISO of the job form below. They are shown here, not added to the sequence.")
+                color: previewCard.message !== "" ? Theme.danger : Theme.textMuted
+                font.pixelSize: Theme.fontSmall
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+        }
+
         JobEditor {
             id: jobEditor
             capture: page.capture

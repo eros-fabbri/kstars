@@ -223,6 +223,8 @@ class CaptureBridge : public ModuleBridge
         Q_PROPERTY(QString activeJob READ activeJob NOTIFY progressChanged)
         Q_PROPERTY(QVariantList sequence READ sequence NOTIFY sequenceChanged)
         Q_PROPERTY(QVariantMap jobOptions READ jobOptions NOTIFY sequenceChanged)
+        Q_PROPERTY(bool previewing READ previewing NOTIFY stateChanged)
+        Q_PROPERTY(bool looping READ looping NOTIFY stateChanged)
 
     public:
         explicit CaptureBridge(QObject *parent = nullptr);
@@ -300,6 +302,18 @@ class CaptureBridge : public ModuleBridge
         /** Saves the queue as an .esq file, which the Scheduler can use. */
         Q_INVOKABLE QString saveSequence(const QUrl &fileUrl);
 
+        /** True while a preview frame, or the loop of preview frames, is being taken. */
+        bool previewing() const;
+        bool looping() const;
+        /**
+         * Takes one preview frame with the main camera, or frames until stopPreview() for the loop, with
+         * settings as in sequence() (count is not needed). Preview frames are shown, not saved as a job.
+         * Each returns an empty string on success, or why it failed.
+         */
+        Q_INVOKABLE QString preview(const QVariantMap &settings);
+        Q_INVOKABLE QString startLoop(const QVariantMap &settings);
+        Q_INVOKABLE void stopPreview();
+
     Q_SIGNALS:
         void stateChanged();
         void progressChanged();
@@ -320,6 +334,7 @@ class CaptureBridge : public ModuleBridge
         QString editBlocker() const;
         /** Fills the camera's job editor with settings. */
         QString applySettings(Ekos::Camera *camera, const QVariantMap &settings) const;
+        QString startPreview(const QVariantMap &settings, bool loop);
         void setState(int state);
         void refreshProgress();
 

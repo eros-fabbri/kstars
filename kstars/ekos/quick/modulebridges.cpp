@@ -800,6 +800,60 @@ QString CaptureBridge::clearSequence()
     return QString();
 }
 
+bool CaptureBridge::previewing() const
+{
+    auto camera = mainCamera();
+    return m_Running && camera && (camera->state()->isActiveJobPreview() || camera->state()->isLooping());
+}
+
+bool CaptureBridge::looping() const
+{
+    auto camera = mainCamera();
+    return m_Running && camera && camera->state()->isLooping();
+}
+
+QString CaptureBridge::startPreview(const QVariantMap &settings, bool loop)
+{
+    auto camera = mainCamera();
+    if (camera == nullptr)
+        return tr("Connect a camera first.");
+    if (m_Running || m_Paused)
+        return tr("The camera is busy: stop the sequence first.");
+
+    QVariantMap frame = settings;
+    frame.insert(QStringLiteral("count"), 1);
+    const QString error = applySettings(camera, frame);
+    if (!error.isEmpty())
+        return error;
+
+    // The Preview and Loop buttons of Classic Ekos.
+    if (loop)
+        camera->startFraming();
+    else
+        camera->capturePreview();
+    return QString();
+}
+
+QString CaptureBridge::preview(const QVariantMap &settings)
+{
+    return startPreview(settings, false);
+}
+
+QString CaptureBridge::startLoop(const QVariantMap &settings)
+{
+    return startPreview(settings, true);
+}
+
+void CaptureBridge::stopPreview()
+{
+    auto camera = mainCamera();
+    if (camera == nullptr)
+        return;
+    // Stopping by hand is no failure to report.
+    expectStop();
+    camera->stop(Ekos::CAPTURE_IDLE);
+}
+
 QString CaptureBridge::saveSequence(const QUrl &fileUrl)
 {
     auto captureModule = capture();
