@@ -35,3 +35,5 @@ ToggleSwitch 1.0 ToggleSwitch.qml
 ConfirmButton 1.0 ConfirmButton.qml
 StatusBar 1.0 StatusBar.qml
 AlertBanner 1.0 AlertBanner.qml
+AltitudeChart 1.0 AltitudeChart.qml
+singleton Nav 1.0 Nav.qml

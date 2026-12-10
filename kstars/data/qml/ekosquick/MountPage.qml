@@ -116,6 +116,12 @@ ColumnLayout {
                         onAccepted: goButton.go()
                     }
                     ActionButton {
+                        // Plan the object for tonight instead of going there now.
+                        text: qsTr("Schedule")
+                        enabled: targetField.text.trim() !== ""
+                        onClicked: Nav.planTarget(targetField.text.trim())
+                    }
+                    ActionButton {
                         id: goButton
                         text: qsTr("Slew")
                         kind: "primary"

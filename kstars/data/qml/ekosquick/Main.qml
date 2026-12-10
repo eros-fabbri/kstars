@@ -91,6 +91,12 @@ ApplicationWindow {
         }
     }
 
+    Connections {
+        target: Nav
+        function onOpenPage(page) { window.currentPage = page }
+        function onPlanTarget(name) { window.currentPage = 6 }
+    }
+
     Shortcut {
         sequence: "Ctrl+N"
         onActivated: Theme.nightMode = !Theme.nightMode

@@ -28,7 +28,7 @@ auto stretch on or off, the stars Ekos finds with their HFR, corners and center 
 coma, and the statistics with the histogram.
 
 - **Session**: latest frame, and the state and main controls of mount, capture, guide and align.
-- **Mount**: position, go to an object by name, a move pad (hold a direction) with the mount speeds,
+- **Mount**: position, go to an object by name or plan it in the scheduler, a move pad (hold a direction) with the mount speeds,
   tracking, park, stop, the meridian flip (on or off, degrees past the meridian), the altitude limits and
   the hour angle limit.
 - **Capture**: the sequence as a job list (type, filter, exposure, count, ISO or gain, binning, delay) to add,
@@ -44,7 +44,8 @@ coma, and the statistics with the histogram.
   step size, number of steps, travel, backlash, settling, and options.
 - **Guide**: calibrate, guide, dither, stop, RMS and its history. A Settings tab with the guide frames, the
   calibration, the dithering and the internal guider's aggressiveness; options change while guiding too.
-- **Scheduler**: the astronomical night with the jobs placed on it and the current time, start, pause, stop,
+- **Scheduler**: the astronomical night with the jobs placed on it and the current time, the altitude of
+  every target and of the Moon (with its illumination) through the night, start, pause, stop,
   load and save `.esl` schedules, the job list with status, altitude, times and frames, a job editor (target
   from the catalogs, sequence, minimum altitude, Moon separation, twilight, steps, start as soon as possible or at a time, run once, repeat, loop, or loop
   until a time) and the night
@@ -69,7 +70,7 @@ Settings the interface does not have yet are reached through **Classic Ekos** in
 
 ## Next steps
 
-- Scheduler: mosaics, and reordering jobs by dragging them.
+- Scheduler: mosaics, framing with rotation, and reordering jobs by dragging them.
 - Capture: calibration (flats by ADU, dark library).
 - Solver profiles (StellarSolver options) and guide algorithms other than the default, now only in Classic Ekos.
 - Test on a real night with the OAT, then show the Ekos developers.

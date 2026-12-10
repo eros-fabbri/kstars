@@ -677,6 +677,15 @@ class SchedulerBridge : public ModuleBridge
         Q_PROPERTY(QDateTime dawn READ dawn NOTIFY nightChanged)
         Q_PROPERTY(bool nightInProgress READ nightInProgress NOTIFY nightChanged)
         Q_PROPERTY(QVariantMap nightSettings READ nightSettings NOTIFY nightChanged)
+        /**
+         * The altitude of each job through the current or next night, in degrees: one map per job, in the order
+         * of jobs, with name and values, one value every altitudeStep minutes from altitudeStart.
+         */
+        Q_PROPERTY(QVariantList altitudes READ altitudes NOTIFY altitudesChanged)
+        /** The Moon over the same night: values (altitudes) and illumination (0 to 1). */
+        Q_PROPERTY(QVariantMap moon READ moon NOTIFY altitudesChanged)
+        Q_PROPERTY(QDateTime altitudeStart READ altitudeStart NOTIFY altitudesChanged)
+        Q_PROPERTY(int altitudeStep READ altitudeStep CONSTANT)
 
     public:
         /** Same values as Ekos::SchedulerState. */
@@ -731,6 +740,22 @@ class SchedulerBridge : public ModuleBridge
         {
             return m_Dawn.isValid() && m_Dusk.isValid() && m_Dawn < m_Dusk;
         }
+        QVariantList altitudes() const
+        {
+            return m_Altitudes;
+        }
+        QVariantMap moon() const
+        {
+            return m_Moon;
+        }
+        QDateTime altitudeStart() const
+        {
+            return m_AltitudeStart;
+        }
+        int altitudeStep() const
+        {
+            return AltitudeStepMinutes;
+        }
 
         Q_INVOKABLE void start();
         Q_INVOKABLE void stop();
@@ -771,6 +796,7 @@ class SchedulerBridge : public ModuleBridge
         void stateChanged();
         void jobsChanged();
         void nightChanged();
+        void altitudesChanged();
 
     protected:
         void connectModule(QObject *module) override;
@@ -785,6 +811,13 @@ class SchedulerBridge : public ModuleBridge
         QString m_CurrentTarget;
         QVariantList m_Jobs;
         QDateTime m_Dusk, m_Dawn;
+        /** Target coordinates of each job (J2000 hours and degrees), for the altitude curves. */
+        QList<QPair<double, double>> m_JobCoords;
+        QVariantList m_Altitudes;
+        QVariantMap m_Moon;
+        QDateTime m_AltitudeStart;
+        static constexpr int AltitudeStepMinutes = 10;
+        void updateAltitudes();
 };
 
 }

@@ -19,10 +19,13 @@
 #include "ekos/scheduler/schedulerjob.h"
 #include "ekos/scheduler/schedulermodulestate.h"
 #include "ekos/scheduler/schedulerprocess.h"
+#include "ekos/scheduler/schedulerutils.h"
 #include "fitsviewer/fitsview.h"
 #include "indi/indimount.h"
 #include "kstarsdata.h"
 #include "Options.h"
+#include "skycomponents/skymapcomposite.h"
+#include "skyobjects/ksmoon.h"
 #include "skyobjects/skyobject.h"
 #include "skypoint.h"
 
@@ -39,6 +42,7 @@
 #include <QUrl>
 
 #include <cmath>
+#include <memory>
 
 namespace
 {
@@ -1760,6 +1764,7 @@ void SchedulerBridge::setState(int state)
 void SchedulerBridge::setJobs(const QJsonArray &jobs)
 {
     m_Jobs.clear();
+    m_JobCoords.clear();
     for (const auto &value : jobs)
     {
         const QJsonObject job = value.toObject();
@@ -1799,8 +1804,64 @@ void SchedulerBridge::setJobs(const QJsonArray &jobs)
             {QStringLiteral("minAltitude"), job[QStringLiteral("minAltitude")].toDouble()},
             {QStringLiteral("sequence"), QUrl(job[QStringLiteral("sequence")].toString()).fileName()},
         });
+        m_JobCoords.append({job[QStringLiteral("targetRA")].toDouble(), job[QStringLiteral("targetDEC")].toDouble()});
     }
     Q_EMIT jobsChanged();
+    updateAltitudes();
+}
+
+void SchedulerBridge::updateAltitudes()
+{
+    m_Altitudes.clear();
+    m_Moon.clear();
+    // The night shown: while it is in progress the next dusk is tomorrow's.
+    const QDateTime start = nightInProgress() ? m_Dusk.addDays(-1) : m_Dusk;
+    const QDateTime end = m_Dawn;
+    m_AltitudeStart = start;
+    if (!start.isValid() || !end.isValid() || end <= start || KStarsData::Instance() == nullptr)
+    {
+        Q_EMIT altitudesChanged();
+        return;
+    }
+
+    QList<QDateTime> times;
+    for (QDateTime t = start; t <= end; t = t.addSecs(AltitudeStepMinutes * 60))
+        times.append(t);
+
+    for (int i = 0; i < m_JobCoords.size(); ++i)
+    {
+        const SkyPoint target(m_JobCoords[i].first, m_JobCoords[i].second);
+        QVariantList values;
+        for (const auto &t : std::as_const(times))
+            values.append(Ekos::SchedulerUtils::findAltitude(target, t));
+        m_Altitudes.append(QVariantMap
+        {
+            {QStringLiteral("name"), m_Jobs.value(i).toMap().value(QStringLiteral("name"))},
+            {QStringLiteral("values"), values},
+        });
+    }
+
+    // A copy of the Moon of the sky map, so the map keeps showing the Moon of now.
+    auto skyMoon = dynamic_cast<KSMoon *>(KStarsData::Instance()->skyComposite()->findByName(i18n("Moon")));
+    if (skyMoon)
+    {
+        std::unique_ptr<KSMoon> moon(skyMoon->clone());
+        auto geo = Ekos::SchedulerModuleState::getGeo();
+        QVariantList values;
+        for (const auto &t : std::as_const(times))
+        {
+            const KStarsDateTime lt(t);
+            KSNumbers numbers(lt.djd());
+            const CachingDms lst = geo->GSTtoLST(geo->LTtoUT(lt).gst());
+            moon->updateCoords(&numbers, true, geo->lat(), &lst, true);
+            moon->EquatorialToHorizontal(&lst, geo->lat());
+            values.append(moon->alt().Degrees());
+        }
+        moon->findPhase(nullptr);
+        m_Moon[QStringLiteral("values")] = values;
+        m_Moon[QStringLiteral("illumination")] = moon->illum();
+    }
+    Q_EMIT altitudesChanged();
 }
 
 void SchedulerBridge::updateNight()
@@ -1812,6 +1873,7 @@ void SchedulerBridge::updateNight()
     m_Dawn = dawn;
     m_Dusk = dusk;
     Q_EMIT nightChanged();
+    updateAltitudes();
 }
 
 void SchedulerBridge::start()

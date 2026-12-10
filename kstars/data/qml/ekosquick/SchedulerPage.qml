@@ -51,6 +51,18 @@ ColumnLayout {
             Layout.fillWidth: true
         }
 
+        AltitudeChart {
+            visible: scheduler.altitudes.length > 0 || (scheduler.moon.values !== undefined)
+            nightStart: page.nightStart
+            nightEnd: scheduler.dawn
+            sampleStart: scheduler.altitudeStart
+            sampleStep: scheduler.altitudeStep
+            curves: scheduler.altitudes
+            moon: scheduler.moon
+            Layout.fillWidth: true
+            Layout.preferredHeight: 130
+        }
+
         RowLayout {
             spacing: Theme.spacing
             Layout.fillWidth: true
@@ -306,6 +318,10 @@ ColumnLayout {
                 id: jobEditor
                 scheduler: page.scheduler
                 Layout.fillWidth: true
+            }
+            Connections {
+                target: Nav
+                function onPlanTarget(name) { jobEditor.planNew(name) }
             }
             NightOptions {
                 scheduler: page.scheduler

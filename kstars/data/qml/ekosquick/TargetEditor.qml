@@ -17,6 +17,8 @@ Card {
     // -1 adds a new job.
     property int editIndex: -1
     property string message
+    // A hint rather than an error.
+    property bool messageIsHint: false
     property var job: scheduler.jobSettings(-1)
     readonly property var completions: ["once", "repeat", "loop", "until"]
 
@@ -24,9 +26,18 @@ Card {
     available: scheduler.available
     unavailableText: qsTr("Start Ekos to plan the night")
 
+    // A new job for this target, e.g. from the Go to of the Mount page.
+    function planNew(name) {
+        load(-1)
+        nameField.text = name
+        message = qsTr("Pick the capture sequence, then add the job.")
+        messageIsHint = true
+    }
+
     function load(index) {
         editIndex = index
         message = ""
+        messageIsHint = false
         job = scheduler.jobSettings(index)
         nameField.text = job.name
         sequenceField.text = job.sequence
@@ -65,6 +76,7 @@ Card {
 
     function apply() {
         message = scheduler.saveJob(editIndex, settings())
+        messageIsHint = false
         if (message === "")
             load(-1)
     }
@@ -206,7 +218,7 @@ Card {
     Text {
         visible: editor.message !== ""
         text: editor.message
-        color: Theme.danger
+        color: editor.messageIsHint ? Theme.textMuted : Theme.danger
         font.pixelSize: Theme.fontSmall
         wrapMode: Text.WordWrap
         Layout.fillWidth: true
