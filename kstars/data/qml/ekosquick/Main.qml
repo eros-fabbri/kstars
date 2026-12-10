@@ -4,6 +4,7 @@
     SPDX-License-Identifier: GPL-2.0-or-later
 */
 
+import QtCore
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -19,6 +20,50 @@ ApplicationWindow {
     minimumHeight: 640
     title: ekos.standalone ? qsTr("KStars — Ekos") : qsTr("Ekos")
     color: Theme.background
+
+    // The colors of the theme for the stock controls too, e.g. the file dialogs drawn at night.
+    palette.window: Theme.surface
+    palette.windowText: Theme.text
+    palette.base: Theme.surfaceRaised
+    palette.alternateBase: Theme.surface
+    palette.text: Theme.text
+    palette.button: Theme.surfaceRaised
+    palette.buttonText: Theme.text
+    palette.highlight: Theme.accent
+    palette.highlightedText: Theme.onAccent
+    palette.placeholderText: Theme.textMuted
+    palette.light: Theme.border
+    palette.mid: Theme.border
+    palette.dark: Theme.background
+    palette.shadow: Theme.background
+
+    // Night mode and brightness are kept for the next session.
+    property bool nightMode: false
+    property real brightness: 1.0
+    Settings {
+        category: "EkosQuick"
+        property alias nightMode: window.nightMode
+        property alias brightness: window.brightness
+    }
+    Component.onCompleted: {
+        Theme.nightMode = nightMode
+        Theme.brightness = brightness
+    }
+    Connections {
+        target: Theme
+        function onNightModeChanged() { window.nightMode = Theme.nightMode }
+        function onBrightnessChanged() { window.brightness = Theme.brightness }
+    }
+
+    // Dims everything, popups included, without catching any click.
+    Rectangle {
+        parent: Overlay.overlay
+        anchors.fill: parent
+        z: 1000000
+        color: "black"
+        opacity: 1 - Math.max(0.15, Math.min(1, Theme.brightness))
+        visible: opacity > 0
+    }
 
     readonly property var pages: [
         { name: qsTr("Session"), symbol: "◎" },
@@ -110,6 +155,47 @@ ApplicationWindow {
                     }
                 }
 
+                // Brightness of the whole interface.
+                Slider {
+                    id: brightnessSlider
+                    from: 0.15
+                    to: 1
+                    value: Theme.brightness
+                    onMoved: Theme.brightness = value
+                    Layout.preferredWidth: 76
+                    Layout.alignment: Qt.AlignHCenter
+
+                    background: Rectangle {
+                        x: brightnessSlider.leftPadding
+                        y: brightnessSlider.topPadding + brightnessSlider.availableHeight / 2 - height / 2
+                        width: brightnessSlider.availableWidth
+                        height: 4
+                        radius: 2
+                        color: Theme.surfaceRaised
+
+                        Rectangle {
+                            width: brightnessSlider.visualPosition * parent.width
+                            height: parent.height
+                            radius: 2
+                            color: Theme.accent
+                        }
+                    }
+                    handle: Rectangle {
+                        x: brightnessSlider.leftPadding + brightnessSlider.visualPosition * (brightnessSlider.availableWidth - width)
+                        y: brightnessSlider.topPadding + brightnessSlider.availableHeight / 2 - height / 2
+                        width: 16
+                        height: 16
+                        radius: 8
+                        color: Theme.text
+                    }
+                }
+                Text {
+                    text: qsTr("Brightness %1%").arg(Math.round(Theme.brightness * 100))
+                    color: Theme.textMuted
+                    font.pixelSize: Theme.fontSmall - 1
+                    Layout.alignment: Qt.AlignHCenter
+                }
+
                 NavButton {
                     text: Theme.nightMode ? qsTr("Day") : qsTr("Night")
                     symbol: Theme.nightMode ? "☀" : "☾"
@@ -166,15 +252,20 @@ ApplicationWindow {
                         status: ekos.ekosStatus
                     }
 
-                    ActionButton {
-                        text: ekos.indiStatus === EkosBridge.Idle ? qsTr("Start") : qsTr("Stop")
+                    ConfirmButton {
+                        text: ekos.indiStatus === EkosBridge.Idle ? qsTr("Start Ekos") : qsTr("Stop Ekos")
                         kind: ekos.indiStatus === EkosBridge.Idle ? "primary" : "normal"
-                        onClicked: ekos.indiStatus === EkosBridge.Idle ? ekos.start() : ekos.stop()
+                        ask: ekos.indiStatus !== EkosBridge.Idle
+                        question: qsTr("Stop Ekos? INDI and every device are disconnected: capture, guiding and the scheduler stop.")
+                        onConfirmed: ekos.indiStatus === EkosBridge.Idle ? ekos.start() : ekos.stop()
                     }
-                    ActionButton {
-                        text: ekos.running ? qsTr("Disconnect") : qsTr("Connect")
+                    ConfirmButton {
+                        text: ekos.running ? qsTr("Disconnect devices") : qsTr("Connect devices")
                         enabled: ekos.indiStatus === EkosBridge.Success
-                        onClicked: ekos.running ? ekos.disconnectDevices() : ekos.connectDevices()
+                        ask: ekos.running
+                        question: qsTr("Disconnect every device? Capture, guiding and the scheduler stop.")
+                        confirmText: qsTr("Disconnect")
+                        onConfirmed: ekos.running ? ekos.disconnectDevices() : ekos.connectDevices()
                     }
                     ActionButton {
                         text: qsTr("Classic Ekos")

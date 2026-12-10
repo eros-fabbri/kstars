@@ -11,6 +11,8 @@ import QtQuick
 // Colors, sizes and fonts of the Ekos interface. Night mode turns everything red to keep dark adaptation.
 QtObject {
     property bool nightMode: false
+    // How bright the whole interface is, 0.15 to 1; lower it at the telescope to keep dark adaptation.
+    property real brightness: 1.0
 
     readonly property color background: nightMode ? "#0a0000" : "#0e1116"
     readonly property color surface: nightMode ? "#140303" : "#161b22"

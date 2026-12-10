@@ -118,14 +118,16 @@ RowLayout {
                             enabled: !capture.running && !capture.paused
                             onClicked: jobEditor.load(jobRow.index)
                         }
-                        ActionButton {
+                        ConfirmButton {
                             text: "✕"
                             kind: "danger"
                             implicitHeight: 30
                             leftPadding: 10
                             rightPadding: 10
                             enabled: !capture.running && !capture.paused
-                            onClicked: {
+                            question: qsTr("Remove job %1 from the sequence?").arg(jobRow.index + 1)
+                            confirmText: qsTr("Remove")
+                            onConfirmed: {
                                 if (jobEditor.editIndex === jobRow.index)
                                     jobEditor.load(-1)
                                 page.fileMessage = capture.removeJob(jobRow.index)
@@ -168,11 +170,13 @@ RowLayout {
                     onClicked: saveDialog.open()
                 }
                 Item { Layout.fillWidth: true }
-                ActionButton {
+                ConfirmButton {
                     text: qsTr("Clear")
                     kind: "danger"
                     enabled: capture.sequence.length > 0 && !capture.running && !capture.paused
-                    onClicked: {
+                    question: qsTr("Remove every job of the sequence?")
+                    confirmText: qsTr("Clear")
+                    onConfirmed: {
                         jobEditor.load(-1)
                         page.fileMessage = capture.clearSequence()
                         page.fileMessageIsError = page.fileMessage !== ""
@@ -237,11 +241,12 @@ RowLayout {
                     onClicked: capture.running ? capture.pause() : capture.start()
                     Layout.fillWidth: true
                 }
-                ActionButton {
+                ConfirmButton {
                     text: qsTr("Abort")
                     kind: "danger"
                     enabled: capture.running || capture.paused
-                    onClicked: capture.abort()
+                    question: qsTr("Abort the sequence? The frame being exposed is lost.")
+                    onConfirmed: capture.abort()
                     Layout.fillWidth: true
                 }
             }
@@ -256,6 +261,8 @@ RowLayout {
     }
 
     FileDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FileDialog.DontUseNativeDialog : 0
         id: sequenceDialog
         title: qsTr("Load capture sequence")
         nameFilters: [qsTr("Ekos sequence (*.esq)")]
@@ -268,6 +275,8 @@ RowLayout {
     }
 
     FileDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FileDialog.DontUseNativeDialog : 0
         id: saveDialog
         title: qsTr("Save capture sequence")
         fileMode: FileDialog.SaveFile

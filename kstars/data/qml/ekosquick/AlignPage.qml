@@ -291,6 +291,8 @@ ColumnLayout {
     }
 
     FileDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FileDialog.DontUseNativeDialog : 0
         id: imageDialog
         title: qsTr("Load an image")
         nameFilters: [qsTr("Images (*.fits *.fit *.fts *.xisf *.jpg *.jpeg *.png *.cr2 *.cr3 *.nef *.arw *.dng)")]

@@ -178,7 +178,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                     }
                     ActionButton {
-                        text: qsTr("Stop")
+                        // No question: stopping the mount must be immediate.
+                        text: qsTr("Stop mount")
                         kind: "danger"
                         onClicked: mount.abort()
                         Layout.fillWidth: true

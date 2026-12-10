@@ -54,6 +54,11 @@ coma, and the statistics with the histogram.
   rename, remove, and pick mount, scope, camera, filter wheel, focuser, rotator, guider, caps and reducer.
 - **Log**: the Ekos log.
 
+Actions that are hard to undo (stop Ekos, disconnect, abort a sequence, clear it, remove a job, stop the
+scheduler) ask first; stopping the mount never does. The brightness slider dims the whole interface, and at
+night the file dialogs are drawn in red by the interface instead of the system. Night mode and brightness
+are remembered.
+
 Settings the interface does not have yet are reached through **Classic Ekos** in the top bar.
 
 ## Next steps

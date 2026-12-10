@@ -245,6 +245,8 @@ Card {
     }
 
     FolderDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FolderDialog.DontUseNativeDialog : 0
         id: folderDialog
         title: qsTr("Folder for the frames")
         onAccepted: directoryField.text = decodeURIComponent(selectedFolder.toString().replace(/^file:\/\//, ""))

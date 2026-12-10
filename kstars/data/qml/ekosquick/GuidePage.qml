@@ -81,7 +81,7 @@ ColumnLayout {
                 Layout.preferredWidth: 1
             }
             ActionButton {
-                text: qsTr("Stop")
+                text: qsTr("Stop guiding")
                 kind: "danger"
                 enabled: guide.busy
                 onClicked: guide.abort()

@@ -49,7 +49,8 @@ RowLayout {
                     Layout.fillWidth: true
                 }
                 ActionButton {
-                    text: qsTr("Stop")
+                    // No question: stopping the mount must be immediate.
+                    text: qsTr("Stop mount")
                     kind: "danger"
                     onClicked: ekos.mount.abort()
                     Layout.fillWidth: true
@@ -82,11 +83,12 @@ RowLayout {
                     onClicked: ekos.capture.running ? ekos.capture.pause() : ekos.capture.start()
                     Layout.fillWidth: true
                 }
-                ActionButton {
+                ConfirmButton {
                     text: qsTr("Abort")
                     kind: "danger"
                     enabled: ekos.capture.running || ekos.capture.paused
-                    onClicked: ekos.capture.abort()
+                    question: qsTr("Abort the sequence? The frame being exposed is lost.")
+                    onConfirmed: ekos.capture.abort()
                     Layout.fillWidth: true
                 }
             }

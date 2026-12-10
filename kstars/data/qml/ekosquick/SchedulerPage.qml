@@ -72,11 +72,12 @@ ColumnLayout {
                 enabled: scheduler.state === SchedulerBridge.Running
                 onClicked: scheduler.pause()
             }
-            ActionButton {
+            ConfirmButton {
                 text: qsTr("Stop")
                 kind: "danger"
                 enabled: scheduler.running || scheduler.state === SchedulerBridge.Paused
-                onClicked: scheduler.stop()
+                question: qsTr("Stop the scheduler? The current job ends, and the shutdown procedure runs if it is set.")
+                onConfirmed: scheduler.stop()
             }
             ActionButton {
                 text: qsTr("Load schedule…")
@@ -241,11 +242,13 @@ ColumnLayout {
                             enabled: !scheduler.running
                             onClicked: jobEditor.load(jobRow.index)
                         }
-                        ActionButton {
+                        ConfirmButton {
                             text: "✕"
                             kind: "danger"
                             enabled: !scheduler.running
-                            onClicked: {
+                            question: qsTr("Remove %1 from the schedule?").arg(jobRow.modelData.name)
+                            confirmText: qsTr("Remove")
+                            onConfirmed: {
                                 if (jobEditor.editIndex === jobRow.index)
                                     jobEditor.load(-1)
                                 page.fileMessage = scheduler.removeJob(jobRow.index)
@@ -313,6 +316,8 @@ ColumnLayout {
     }
 
     FileDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FileDialog.DontUseNativeDialog : 0
         id: saveDialog
         title: qsTr("Save schedule")
         fileMode: FileDialog.SaveFile
@@ -326,6 +331,8 @@ ColumnLayout {
     }
 
     FileDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FileDialog.DontUseNativeDialog : 0
         id: scheduleDialog
         title: qsTr("Load schedule")
         nameFilters: [qsTr("Ekos schedule (*.esl)")]

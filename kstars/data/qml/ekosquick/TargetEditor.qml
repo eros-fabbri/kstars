@@ -234,6 +234,8 @@ Card {
     }
 
     FileDialog {
+        // At night the dialog is drawn by the interface, in red, not by the system in white.
+        options: Theme.nightMode ? FileDialog.DontUseNativeDialog : 0
         id: sequenceDialog
         title: qsTr("Capture sequence")
         nameFilters: [qsTr("Ekos sequence (*.esq)")]
