@@ -17,6 +17,9 @@
 #include "fitsviewer/fitsview.h"
 #include "kstars.h"
 
+#include <QDateTime>
+#include <QTime>
+
 namespace EkosQuick
 {
 
@@ -34,6 +37,29 @@ EkosBridge::EkosBridge(QObject *parent)
 
     connect(m_Manager, &Ekos::Manager::ekosStatusChanged, this, &EkosBridge::statusChanged);
     connect(m_Manager, &Ekos::Manager::indiStatusChanged, this, &EkosBridge::statusChanged);
+    connect(this, &EkosBridge::statusChanged, this, [this]()
+    {
+        const Status indi = indiStatus(), devices = ekosStatus();
+        if (indi == Error && m_LastIndiStatus != Error)
+            addAlert(QStringLiteral("equipment"), tr("INDI could not start the drivers of the profile."));
+        if (devices == Error && m_LastEkosStatus != Error)
+            addAlert(QStringLiteral("equipment"), tr("Some devices did not connect."));
+        m_LastIndiStatus = indi;
+        m_LastEkosStatus = devices;
+    });
+    const QList<QPair<ModuleBridge *, QString>> sources =
+    {
+        {m_Mount, QStringLiteral("mount")}, {m_Capture, QStringLiteral("capture")}, {m_Align, QStringLiteral("align")},
+        {m_Guide, QStringLiteral("guide")}, {m_Focus, QStringLiteral("focus")}, {m_Scheduler, QStringLiteral("scheduler")}
+    };
+    for (const auto &source : sources)
+    {
+        const QString name = source.second;
+        connect(source.first, &ModuleBridge::alert, this, [this, name](const QString & text)
+        {
+            addAlert(name, text);
+        });
+    }
     connect(m_Manager, &Ekos::Manager::newLog, this, &EkosBridge::logChanged);
     connect(m_Manager, &Ekos::Manager::newModule, this, &EkosBridge::attachModules);
 
@@ -116,6 +142,56 @@ ImageBridge *EkosBridge::imageSource(const QString &name) const
     return nullptr;
 }
 
+void EkosBridge::addAlert(const QString &source, const QString &text)
+{
+    if (QDateTime::currentMSecsSinceEpoch() < m_QuietUntil)
+        return;
+    // The same news twice in a row is one alert.
+    if (!m_Alerts.isEmpty())
+    {
+        const auto last = m_Alerts.constLast().toMap();
+        if (last.value(QStringLiteral("source")) == source && last.value(QStringLiteral("text")) == text)
+            return;
+    }
+    m_Alerts.append(QVariantMap
+    {
+        {QStringLiteral("id"), m_NextAlertId++},
+        {QStringLiteral("time"), QTime::currentTime().toString(QStringLiteral("HH:mm"))},
+        {QStringLiteral("source"), source},
+        {QStringLiteral("text"), text},
+    });
+    // Keep the latest ones.
+    while (m_Alerts.size() > 20)
+        m_Alerts.removeFirst();
+    Q_EMIT alertsChanged();
+}
+
+void EkosBridge::dismissAlert(int id)
+{
+    for (int i = 0; i < m_Alerts.size(); ++i)
+    {
+        if (m_Alerts.at(i).toMap().value(QStringLiteral("id")).toInt() == id)
+        {
+            m_Alerts.removeAt(i);
+            Q_EMIT alertsChanged();
+            return;
+        }
+    }
+}
+
+void EkosBridge::dismissAllAlerts()
+{
+    if (m_Alerts.isEmpty())
+        return;
+    m_Alerts.clear();
+    Q_EMIT alertsChanged();
+}
+
+void EkosBridge::expectStop()
+{
+    m_QuietUntil = QDateTime::currentMSecsSinceEpoch() + 20000;
+}
+
 void EkosBridge::start()
 {
     if (auto ekos = manager())
@@ -124,6 +200,7 @@ void EkosBridge::start()
 
 void EkosBridge::stop()
 {
+    expectStop();
     if (auto ekos = manager())
         ekos->stop();
 }
@@ -136,6 +213,7 @@ void EkosBridge::connectDevices()
 
 void EkosBridge::disconnectDevices()
 {
+    expectStop();
     if (auto ekos = manager())
         ekos->disconnectDevices();
 }

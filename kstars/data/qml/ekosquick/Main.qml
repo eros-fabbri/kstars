@@ -66,16 +66,18 @@ ApplicationWindow {
     }
 
     readonly property var pages: [
-        { name: qsTr("Session"), symbol: "◎" },
-        { name: qsTr("Mount"), symbol: "⌖" },
-        { name: qsTr("Capture"), symbol: "◉" },
-        { name: qsTr("Focus"), symbol: "◐" },
-        { name: qsTr("Align"), symbol: "✦" },
-        { name: qsTr("Guide"), symbol: "⊕" },
-        { name: qsTr("Scheduler"), symbol: "☷" },
-        { name: qsTr("Equipment"), symbol: "⚙" },
-        { name: qsTr("Log"), symbol: "≡" }
+        { name: qsTr("Session"), symbol: "◎", source: "" },
+        { name: qsTr("Mount"), symbol: "⌖", source: "mount" },
+        { name: qsTr("Capture"), symbol: "◉", source: "capture" },
+        { name: qsTr("Focus"), symbol: "◐", source: "focus" },
+        { name: qsTr("Align"), symbol: "✦", source: "align" },
+        { name: qsTr("Guide"), symbol: "⊕", source: "guide" },
+        { name: qsTr("Scheduler"), symbol: "☷", source: "scheduler" },
+        { name: qsTr("Equipment"), symbol: "⚙", source: "equipment" },
+        { name: qsTr("Log"), symbol: "≡", source: "" }
     ]
+    // The alert sources the user has not dismissed yet.
+    readonly property var alertSources: Array.from(ekos.alerts).map(a => a.source)
     property int currentPage: 0
 
     Repeater {
@@ -150,6 +152,7 @@ ApplicationWindow {
                             text: parent.modelData.name
                             symbol: parent.modelData.symbol
                             active: window.currentPage === parent.index
+                            alert: parent.modelData.source !== "" && window.alertSources.indexOf(parent.modelData.source) >= 0
                             onClicked: window.currentPage = parent.index
                         }
                     }
@@ -280,6 +283,11 @@ ApplicationWindow {
                 }
             }
 
+            AlertBanner {
+                Layout.fillWidth: true
+                onOpenPage: function(page) { window.currentPage = page }
+            }
+
             StackLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -299,6 +307,11 @@ ApplicationWindow {
                 SchedulerPage {}
                 EquipmentPage {}
                 LogPage {}
+            }
+
+            StatusBar {
+                Layout.fillWidth: true
+                onOpenPage: function(page) { window.currentPage = page }
             }
         }
     }

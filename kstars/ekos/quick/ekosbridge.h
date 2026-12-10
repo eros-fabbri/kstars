@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QQuickImageProvider>
 #include <QStringList>
+#include <QVariantList>
 
 namespace Ekos
 {
@@ -49,6 +50,8 @@ class EkosBridge : public QObject
         Q_PROPERTY(EkosQuick::SchedulerBridge *scheduler READ scheduler CONSTANT)
         Q_PROPERTY(EkosQuick::ProfileBridge *profileEditor READ profileEditor CONSTANT)
         Q_PROPERTY(bool standalone READ standalone CONSTANT)
+        /** What went wrong and the user has not dismissed yet: id, time, source (mount, capture...) and text. */
+        Q_PROPERTY(QVariantList alerts READ alerts NOTIFY alertsChanged)
 
     public:
         /** Same values as Ekos::CommunicationStatus. */
@@ -111,6 +114,12 @@ class EkosBridge : public QObject
         }
         /** True when KStars runs this interface alone, with its sky map window hidden. */
         bool standalone() const;
+        QVariantList alerts() const
+        {
+            return m_Alerts;
+        }
+        Q_INVOKABLE void dismissAlert(int id);
+        Q_INVOKABLE void dismissAllAlerts();
 
         /** Starts INDI and the drivers of the current profile. */
         Q_INVOKABLE void start();
@@ -127,10 +136,14 @@ class EkosBridge : public QObject
         void profilesChanged();
         void statusChanged();
         void logChanged();
+        void alertsChanged();
 
     private:
         Ekos::Manager *manager() const;
         void attachModules();
+        void addAlert(const QString &source, const QString &text);
+        /** Stopping Ekos aborts every module: that is no news. */
+        void expectStop();
 
         QPointer<Ekos::Manager> m_Manager;
         MountBridge *m_Mount {nullptr};
@@ -141,6 +154,11 @@ class EkosBridge : public QObject
         SchedulerBridge *m_Scheduler {nullptr};
         ProfileBridge *m_Profiles {nullptr};
         ImageBridge *m_Preview {nullptr};
+        QVariantList m_Alerts;
+        int m_NextAlertId {1};
+        qint64 m_QuietUntil {0};
+        Status m_LastIndiStatus {Idle};
+        Status m_LastEkosStatus {Idle};
 };
 
 /** Serves the Ekos images to QML as "image://ekos/<source>/<revision>[/night]". */

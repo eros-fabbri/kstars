@@ -54,6 +54,12 @@ coma, and the statistics with the histogram.
   rename, remove, and pick mount, scope, camera, filter wheel, focuser, rotator, guider, caps and reducer.
 - **Log**: the Ekos log.
 
+A status bar at the bottom always shows the mount, the meridian flip, the capture with its progress, the
+guiding RMS, the last HFR and the scheduler target; each part opens its page. When something goes wrong by
+itself (guide star lost, guide calibration, plate solving or autofocus failed, a sequence or the scheduler
+aborted, a mount error, drivers or devices that did not start) a banner says so until it is dismissed, and the
+page concerned gets a red dot. Aborts the user asked for are not reported.
+
 Actions that are hard to undo (stop Ekos, disconnect, abort a sequence, clear it, remove a job, stop the
 scheduler) ask first; stopping the mount never does. The brightness slider dims the whole interface, and at
 night the file dialogs are drawn in red by the interface instead of the system. Night mode and brightness

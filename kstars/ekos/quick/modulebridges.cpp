@@ -82,6 +82,20 @@ void ModuleBridge::attach(QObject *module)
     Q_EMIT availableChanged();
 }
 
+void ModuleBridge::noteState(int state, bool failure, const QString &text)
+{
+    const bool entered = state != m_LastState;
+    m_LastState = state;
+    if (failure && entered && QDateTime::currentMSecsSinceEpoch() > m_StopExpectedUntil)
+        Q_EMIT alert(text);
+}
+
+void ModuleBridge::expectStop()
+{
+    // Long enough for the module to report the abort.
+    m_StopExpectedUntil = QDateTime::currentMSecsSinceEpoch() + 15000;
+}
+
 void ModuleBridge::setStatusText(const QString &text)
 {
     if (text == m_StatusText)
@@ -170,6 +184,7 @@ void MountBridge::setState(int status)
     m_Slewing = mountStatus == ISD::Mount::MOUNT_SLEWING || mountStatus == ISD::Mount::MOUNT_MOVING
                 || mountStatus == ISD::Mount::MOUNT_PARKING;
     setStatusText(ISD::Mount::getMountStatusString(mountStatus));
+    noteState(status, mountStatus == ISD::Mount::MOUNT_ERROR, tr("The mount reports an error."));
     Q_EMIT stateChanged();
     // The driver lists its speeds once connected.
     Q_EMIT slewRateChanged();
@@ -470,6 +485,7 @@ void CaptureBridge::setState(int state)
     m_Running = captureState != Ekos::CAPTURE_IDLE && captureState != Ekos::CAPTURE_ABORTED
                 && captureState != Ekos::CAPTURE_COMPLETE && captureState != Ekos::CAPTURE_PAUSED;
     setStatusText(Ekos::getCaptureStatusString(captureState));
+    noteState(state, captureState == Ekos::CAPTURE_ABORTED, tr("The capture sequence was aborted."));
     Q_EMIT stateChanged();
 }
 
@@ -536,6 +552,7 @@ void CaptureBridge::pause()
 
 void CaptureBridge::abort()
 {
+    expectStop();
     if (auto captureModule = capture())
         captureModule->abort();
 }
@@ -1101,6 +1118,7 @@ void AlignBridge::setState(int state)
     m_Busy = alignState == Ekos::ALIGN_PROGRESS || alignState == Ekos::ALIGN_SYNCING
              || alignState == Ekos::ALIGN_SLEWING || alignState == Ekos::ALIGN_ROTATING;
     setStatusText(Ekos::getAlignStatusString(alignState));
+    noteState(state, alignState == Ekos::ALIGN_FAILED, tr("Plate solving failed."));
     Q_EMIT stateChanged();
 }
 
@@ -1153,6 +1171,7 @@ bool AlignBridge::captureAndSolve()
 
 void AlignBridge::abort()
 {
+    expectStop();
     if (auto alignModule = align())
         alignModule->abort();
 }
@@ -1308,6 +1327,10 @@ void GuideBridge::setState(int state)
     m_Busy = m_Guiding || guideState == Ekos::GUIDE_CALIBRATING || guideState == Ekos::GUIDE_CAPTURE
              || guideState == Ekos::GUIDE_LOOPING || guideState == Ekos::GUIDE_STAR_SELECT;
     setStatusText(Ekos::getGuideStatusString(guideState));
+    // Not GUIDE_ABORTED: the scheduler stops guiding at the end of every job.
+    noteState(state, guideState == Ekos::GUIDE_CALIBRATION_ERROR || guideState == Ekos::GUIDE_REACQUIRE,
+              guideState == Ekos::GUIDE_CALIBRATION_ERROR ? tr("Guide calibration failed.")
+              : tr("Guide star lost: reacquiring."));
     Q_EMIT stateChanged();
 }
 
@@ -1336,6 +1359,7 @@ bool GuideBridge::dither()
 
 bool GuideBridge::abort()
 {
+    expectStop();
     auto guide = guideModule();
     return guide && guide->abort();
 }
@@ -1531,6 +1555,8 @@ void FocusBridge::setState(int state)
     if (!m_Busy)
         m_AutofocusRunning = false;
     setStatusText(Ekos::getFocusStatusString(focusState));
+    noteState(state, focusState == Ekos::FOCUS_FAILED || focusState == Ekos::FOCUS_ABORTED,
+              focusState == Ekos::FOCUS_FAILED ? tr("Autofocus failed.") : tr("Focusing was aborted."));
     Q_EMIT stateChanged();
 }
 
@@ -1569,6 +1595,7 @@ bool FocusBridge::focusOut(int steps)
 
 void FocusBridge::abort()
 {
+    expectStop();
     auto focus = focusModule();
     if (focus && !m_Train.isEmpty())
         focus->abort(m_Train);
@@ -1726,6 +1753,7 @@ void SchedulerBridge::setState(int state)
         tr("Idle"), tr("Starting up"), tr("Running"), tr("Paused"), tr("Shutting down"), tr("Aborted"), tr("Loading")
     };
     setStatusText(names.value(state));
+    noteState(state, m_State == Aborted, tr("The scheduler aborted."));
     Q_EMIT stateChanged();
 }
 
@@ -1794,6 +1822,7 @@ void SchedulerBridge::start()
 
 void SchedulerBridge::stop()
 {
+    expectStop();
     if (auto scheduler = this->scheduler())
         scheduler->process()->stop();
 }

@@ -65,6 +65,8 @@ class ModuleBridge : public QObject
     Q_SIGNALS:
         void availableChanged();
         void statusTextChanged();
+        /** The module failed in a way the user should hear about, e.g. guiding stopped by itself. */
+        void alert(const QString &text);
 
     protected:
         /** Connects the bridge to the signals of the module it was just attached to. */
@@ -73,11 +75,20 @@ class ModuleBridge : public QObject
         virtual void clear() = 0;
 
         void setStatusText(const QString &text);
+        /**
+         * Records the module state, and raises an alert with text when the module enters a failure state,
+         * unless the user just asked for it (see expectStop()).
+         */
+        void noteState(int state, bool failure, const QString &text);
+        /** The user asked to stop or abort: the failure state that follows is no surprise. */
+        void expectStop();
 
         QPointer<QObject> m_Module;
 
     private:
         QString m_StatusText;
+        int m_LastState {-1};
+        qint64 m_StopExpectedUntil {0};
 };
 
 /** Exposes the Ekos Mount module: position, status, goto, park and tracking. */

@@ -13,6 +13,8 @@ AbstractButton {
 
     property string symbol
     property bool active: false
+    // Something went wrong on this page and the user has not dismissed it.
+    property bool alert: false
 
     implicitWidth: 84
     implicitHeight: 62
@@ -32,6 +34,18 @@ AbstractButton {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
         }
+    }
+
+    Rectangle {
+        visible: nav.alert
+        width: 10
+        height: 10
+        radius: 5
+        color: Theme.danger
+        border.color: Theme.surface
+        border.width: 2
+        x: parent.width - width - 14
+        y: 8
     }
 
     contentItem: Column {
