@@ -56,7 +56,7 @@ install(FILES
     saturn.orbit uranus.orbit neptune.orbit pluto.orbit
     asteroids.dat comets.dat cometels.json.gz wzserialportassistant.png
     wzstars.png wzgeo.png wzscope.png wzdownload.png wzekos.png ekoslive.png
-    chart.colors classic.colors moonless-night.colors night.colors
+    chart.colors classic.colors moonless-night.colors night.colors ekosquick.colors
     tips TZrules.dat Interesting.dat PlanetFacts.dat indidrivers.xml
     advinterface.dat catalog.min.json satellites.dat glossary.xml defaultflag.gif
     OpenNGC.kscat tns_public_objects.csv mount_types.json

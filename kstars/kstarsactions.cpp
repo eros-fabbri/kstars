@@ -95,6 +95,7 @@
 
 #include "xplanet/opsxplanet.h"
 #include "auxiliary/ksutils.h"
+#include "auxiliary/thememanager.h"
 
 #ifdef HAVE_NOTIFYCONFIG
 #include <KNotifyConfigWidget>
@@ -840,6 +841,17 @@ void KStars::slotEkos()
 void KStars::slotEkosQuick()
 {
 #if defined(HAVE_CFITSIO) && defined(HAVE_INDI)
+    // The first time, the sky map and the KStars windows take the look of Ekos Quick: graphite with an
+    // amber accent. Later the user's own choice in Settings > Themes and Color Schemes is kept.
+    KConfigGroup group = KSharedConfig::openConfig()->group(QStringLiteral("EkosQuick"));
+    if (!group.readEntry("StyleApplied", false))
+    {
+        KSTheme::Manager::instance()->setCurrentTheme(QStringLiteral("Ekos Quick"));
+        if (QAction *scheme = actionCollection()->action(QStringLiteral("cs_ekosquick")))
+            scheme->setChecked(true);
+        group.writeEntry("StyleApplied", true);
+        group.sync();
+    }
     EkosQuick::Window::show();
 #endif
 }

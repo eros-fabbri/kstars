@@ -381,6 +381,7 @@ void KStars::initActions()
     addColorMenuItem(i18n("&Star Chart"), "cs_chart");
     addColorMenuItem(i18n("&Night Vision"), "cs_night");
     addColorMenuItem(i18n("&Moonless Night"), "cs_moonless-night");
+    addColorMenuItem(i18n("&Ekos Quick"), "cs_ekosquick");
 
     //Add any user-defined color schemes:
     //determine filename in local user KDE directory tree.
